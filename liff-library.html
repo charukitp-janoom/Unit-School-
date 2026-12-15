@@ -74,7 +74,6 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 .close-btn { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.1); border: none; color: #fff; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(4px); transition: 0.2s;}
 .close-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.2); }
 </style>
-<script src="unit-school-client.js"></script>
 </head>
 <body>
 <div class="bg-grid"></div>
@@ -126,7 +125,7 @@ let currentFilter = 'ALL';
 function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
+  document.getElementById('ca-msg').innerHTML = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
 
@@ -149,7 +148,17 @@ async function init() {
   }
 }
 
-function renderFilters(){const bar=document.getElementById('filter-bar');bar.replaceChildren();['ALL',...new Set(materials.map(m=>m.category||'ทั่วไป'))].forEach(c=>{const b=UnitSchool.element('button','f-btn',c==='ALL'?'ทั้งหมด':c);b.addEventListener('click',()=>setFilter(c,b));bar.append(b)});}
+function renderFilters() {
+  const bar = document.getElementById('filter-bar');
+  const cats = [...new Set(materials.map(m => m.category || 'รปป.'))];
+  
+  let html = `<div class="f-btn active" onclick="setFilter('ALL', this)">ทั้งหมด (${materials.length})</div>`;
+  cats.forEach(c => {
+    const count = materials.filter(m => (m.category || 'รปป.') === c).length;
+    html += `<div class="f-btn" onclick="setFilter('${escapeHtml(c)}', this)">${escapeHtml(c)} (${count})</div>`;
+  });
+  bar.innerHTML = html;
+}
 
 function setFilter(cat, el) {
   currentFilter = cat;
@@ -158,22 +167,53 @@ function setFilter(cat, el) {
   renderList();
 }
 
-function renderList(){const list=document.getElementById('lib-list');list.replaceChildren();materials.filter(m=>currentFilter==='ALL'||m.category===currentFilter).forEach(m=>{const card=UnitSchool.element('div','lib-card');card.append(UnitSchool.element('div','lib-title',m.title),UnitSchool.element('div','lib-cat',m.category));card.addEventListener('click',()=>handleItemClick(m.type,m.url));list.append(card)});}
+function renderList() {
+  const list = document.getElementById('lib-list');
+  list.innerHTML = '';
+  
+  let filtered = materials;
+  if (currentFilter !== 'ALL') {
+    filtered = materials.filter(m => (m.category || 'รปป.') === currentFilter);
+  }
+  
+  if (filtered.length === 0) {
+    list.innerHTML = '<div style="text-align:center; color:var(--muted); font-size:14px; margin-top:20px;">ไม่พบข้อมูลยุทโธปกรณ์/สื่อในหมวดนี้</div>';
+    return;
+  }
+  
+  filtered.forEach(m => {
+    let iconClass = 'icon-link';
+    let iconEmoji = '🔗';
+    
+    if (m.type === 'PDF') { iconClass = 'icon-pdf'; iconEmoji = '📄'; }
+    else if (m.type === 'VIDEO') { iconClass = 'icon-video'; iconEmoji = '▶️'; }
+    
+    list.innerHTML += `
+      <div class="lib-card" onclick="handleItemClick('${escapeHtml(m.type)}', '${escapeHtml(m.url)}')">
+        <div class="icon-box ${iconClass}">${iconEmoji}</div>
+        <div class="lib-content">
+          <div class="lib-title">${escapeHtml(m.title)}</div>
+          <div class="lib-cat">${escapeHtml(m.category || 'ทั่วไป')}</div>
+        </div>
+      </div>
+    `;
+  });
+}
 
-function handleItemClick(type, url) { url=UnitSchool.safeUrl(url); if(!url)return;
+function handleItemClick(type, url) {
   if (type === 'VIDEO') {
     // แยก YouTube ID แล้วสร้าง Embed URL
     let videoId = '';
     const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/);
     if (match && match[1]) { videoId = match[1]; }
     
-    if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+    if (videoId) {
       document.getElementById('video-frame').src = `https://www.youtube.com/embed/${videoId}?autoplay=1`;
       document.getElementById('modal-video').classList.add('show');
     } else {
       openMaterial(url);
     }
-  } else if(type === 'PDF') { const frame=document.getElementById('video-frame');frame.src=UnitSchool.pdfUrl(url);document.getElementById('modal-video').classList.add('show'); } else {
+  } else {
     openMaterial(url);
   }
 }
@@ -192,10 +232,25 @@ function escapeHtml(str) {
 }
 
 function openMaterial(url) {
-  liff.openWindow({ url: UnitSchool.safeUrl(url), external: true });
+  liff.openWindow({ url: url, external: true });
 }
 
-async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
+async function callAPI(method, params, timeoutMs=20000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
+    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
+    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
+    const resp = await fetch(url, opts);
+    clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } catch(e) {
+    clearTimeout(tid);
+    throw e;
+  }
+}
 
 init();
 </script>

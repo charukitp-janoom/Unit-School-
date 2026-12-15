@@ -180,7 +180,6 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   </div>
 </div>
 
-<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-UJ4Y1wtX'; // << [ใส่ LIFF ID ของลานประลอง]
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -194,14 +193,14 @@ let timerInt = null, timeLeft = 0;
 function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
+  document.getElementById('ca-msg').innerHTML = msg;
   document.getElementById('ca-btn-group').innerHTML = `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">รับทราบ</button>`;
   document.getElementById('custom-alert').classList.add('active');
 }
 function customConfirm(msg, callback, title="ยืนยันคำสั่ง", icon="❓", btnClass="ca-btn-confirm") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
+  document.getElementById('ca-msg').innerHTML = msg;
   document.getElementById('ca-btn-group').innerHTML = `
     <button class="ca-btn ca-btn-cancel" onclick="closeCustomAlert()">ยกเลิก</button>
     <button class="ca-btn ${btnClass}" id="btn-ca-ok">ยืนยัน</button>
@@ -220,14 +219,6 @@ function showScreen(id) {
 function showLoading(text) { document.getElementById('ov-load').classList.remove('hidden'); document.getElementById('ov-load').querySelector('div:last-child').textContent = text; }
 function hideLoading() { document.getElementById('ov-load').classList.add('hidden'); }
 function showError(msg) { hideLoading(); customAlert(msg, 'ข้อผิดพลาด', '❌'); }
-
-
-let secureRound=null,secureBusy=false;
-async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'duel'});allQs=secureRound.questions;}
-async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
-async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
-async function securePay(){return callAPI('POST',{action:'submit_duel',roundToken:secureRound.roundToken});}
-function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
 
 async function init() {
   try {
@@ -253,7 +244,7 @@ async function loadLobby() {
     sel.innerHTML = '<option value="">-- เลือกกำลังพลเป้าหมาย --</option>';
     (res.members||[]).forEach(m => {
        const nick = m.nickname ? ` (${m.nickname})` : '';
-       sel.innerHTML += `<option value="${UnitSchool.escapeHtml(m.userId)}">${UnitSchool.escapeHtml(m.fullName)}${UnitSchool.escapeHtml(nick)} [${UnitSchool.escapeHtml(m.rank)}]</option>`;
+       sel.innerHTML += `<option value="${m.userId}">${m.fullName}${nick} [${m.rank}]</option>`;
     });
 
     const pendList = document.getElementById('list-pending');
@@ -272,7 +263,7 @@ async function loadLobby() {
            pendList.innerHTML += `
              <div class="duel-card" style="border-color:var(--secondary);">
                <div class="duel-header">
-                 <div class="duel-title">⚔️ คำท้าจาก: ${UnitSchool.escapeHtml(d.cName)}</div>
+                 <div class="duel-title">⚔️ คำท้าจาก: ${d.cName}</div>
                  <div class="duel-status st-pending">รอดวล</div>
                </div>
                <button class="btn btn-gold" style="padding:10px; font-size:14px;" onclick="acceptDuel('${d.duelId}')">รับคำท้าและดวลทันที</button>
@@ -282,7 +273,7 @@ async function loadLobby() {
            pendList.innerHTML += `
              <div class="duel-card">
                <div class="duel-header">
-                 <div class="duel-title">🎯 ท้าไปยัง: ${UnitSchool.escapeHtml(d.tName)}</div>
+                 <div class="duel-title">🎯 ท้าไปยัง: ${d.tName}</div>
                  <div class="duel-status st-pending" style="background:var(--surf2); color:var(--muted); border-color:var(--border);">รอตอบรับ</div>
                </div>
                <button class="btn btn-outline" style="padding:10px; font-size:14px;" onclick="viewResult('${d.duelId}')">ดูสถานะ</button>
@@ -303,7 +294,7 @@ async function loadLobby() {
          histList.innerHTML += `
            <div class="duel-card" onclick="viewResult('${d.duelId}')" style="cursor:pointer; transition:0.2s;">
              <div class="duel-header">
-               <div class="duel-title">VS ${UnitSchool.escapeHtml(opponentName)}</div>
+               <div class="duel-title">VS ${opponentName}</div>
                <div class="duel-status" style="background:${resBg}; color:${resColor}; border:1px solid ${resColor};">${resultText}</div>
              </div>
              <div class="score-row">
@@ -335,13 +326,13 @@ async function initiateDuel() {
   customConfirm('คุณพร้อมที่จะทำแบบทดสอบแบบสุ่ม 5 ข้อ (จับเวลา) เพื่อส่งคำท้าไปหรือไม่?', async () => {
     showLoading('กำลังเตรียมสนาม...');
     try {
-      const res = await callAPI('POST', {action:'create_duel',targetId});secureRound=res;
+      const res = await callAPI('GET', { action: 'get_questions', userId });
       if(res.status !== 'ok') throw new Error(res.message);
       
       const allQs = res.questions || [];
       if(allQs.length < 5) throw new Error('คลังข้อสอบมีไม่เพียงพอสำหรับการประลอง');
       
-      questions = allQs;
+      questions = allQs.sort(() => Math.random() - 0.5).slice(0, 5);
       currentDuel = { cId: userId, tId: targetId, isCreating: true, qIds: questions.map(q => q.questionId) };
       
       hideLoading(); startGame();
@@ -355,25 +346,23 @@ async function acceptDuel(duelId) {
     const res = await callAPI('GET', { action: 'get_duel_data', duelId });
     if(res.status !== 'ok') throw new Error(res.message);
     
-    secureRound=res;currentDuel = res.duel;
+    currentDuel = res.duel;
     questions = res.questions;
     
-    if(currentDuel.status === 'COMPLETED' || res.paid) {
+    if(currentDuel.status === 'COMPLETED' || currentDuel.cId === userId) {
       hideLoading();
       return renderResult(currentDuel);
     }
     
-    if(currentDuel.cId === userId){currentDuel.isCreating=true;hideLoading();startGame();return;}
     hideLoading();
-    customConfirm(`<b>${UnitSchool.escapeHtml(currentDuel.cName)}</b> ได้ส่งคำท้าประลองมาให้คุณ!<br><br>พร้อมที่จะทำแบบทดสอบ 5 ข้อแข่งขันเวลาหรือไม่?`, () => {
+    customConfirm(`<b>${currentDuel.cName}</b> ได้ส่งคำท้าประลองมาให้คุณ!<br><br>พร้อมที่จะทำแบบทดสอบ 5 ข้อแข่งขันเวลาหรือไม่?`, () => {
       startGame();
     }, 'รับคำท้า', '⚔️', 'ca-btn-confirm');
   } catch(e) { showError(e.message); }
 }
 
 function startGame() {
-  currentQ = secureRound.index || 0; gameScore = secureRound.score || 0; totalTimeMs = 0; gameStartTime = Date.now();
-  document.getElementById("game-score").textContent = "แต้ม: "+gameScore;
+  currentQ = 0; gameScore = 0; totalTimeMs = 0; gameStartTime = Date.now();
   showScreen('game-ui');
   loadQuestion();
 }
@@ -394,11 +383,11 @@ function loadQuestion() {
     btn.style.borderColor = 'var(--border)';
   });
   
-  timeLeft = Math.max(0,secureRound.questionDeadline-Date.now()); qStartTime = Date.now();
+  timeLeft = 10000; qStartTime = Date.now();
   clearInterval(timerInt);
   
   timerInt = setInterval(() => {
-    timeLeft = Math.max(0,secureRound.questionDeadline-Date.now());
+    timeLeft -= 50;
     const pct = Math.max(0, (timeLeft / 10000) * 100);
     const bar = document.getElementById('timer-bar');
     bar.style.width = pct + '%';
@@ -408,19 +397,17 @@ function loadQuestion() {
   }, 50);
 }
 
-async function submitAnswer(ans) {
-  if(secureBusy)return;secureBusy=true;
+function submitAnswer(ans) {
   clearInterval(timerInt);
   const timeTaken = Date.now() - qStartTime;
   totalTimeMs += timeTaken;
   
   const q = questions[currentQ];
-  let result;try{result=await secureAnswer(q,ans);}catch(e){secureError(e);return;}
-  const isCorrect=result.correct;
+  const isCorrect = !!ans && ans === q.correctAnswer;
   
   if(isCorrect && ans !== '') {
     const timeBonus = Math.floor((Math.max(0, 10000 - timeTaken) / 10000) * 50);
-    gameScore = result.score;
+    gameScore += (100 + timeBonus);
     document.getElementById('game-score').textContent = `แต้ม: ${gameScore}`;
     if(ans) document.getElementById(`c-${ans}`).style.borderColor = 'var(--success)';
   } else {
@@ -429,22 +416,22 @@ async function submitAnswer(ans) {
   
   ['A','B','C','D'].forEach(k => { document.getElementById(`c-${k}`).style.pointerEvents = 'none'; });
   
-  setTimeout(() => { secureBusy=false;currentQ++; loadQuestion(); }, 600);
+  setTimeout(() => { currentQ++; loadQuestion(); }, 600);
 }
 
 async function endDuel() {
   showLoading('กำลังส่งรายงานการประลอง...');
   try {
     if(currentDuel.isCreating) {
-      const res = await securePay();
+      const res = await callAPI('POST', { action: 'create_duel', userId, targetId: currentDuel.tId, score: gameScore, timeMs: totalTimeMs, qIds: currentDuel.qIds });
       if(res.status !== 'ok') throw new Error(res.message);
       customAlert('ส่งคำท้าประลองไปยังคู่ต่อสู้เรียบร้อยแล้ว!', 'สำเร็จ', '📤');
       backToLobby();
     } else {
-      const res = await securePay();
+      const res = await callAPI('POST', { action: 'submit_duel', userId, duelId: currentDuel.duelId, score: gameScore, timeMs: totalTimeMs });
       if(res.status !== 'ok') throw new Error(res.message);
       
-      const updatedDuel = res.duel;
+      const updatedDuel = { ...currentDuel, tScore: gameScore, tTime: totalTimeMs, status: 'COMPLETED' };
       renderResult(updatedDuel);
     }
   } catch(e) { showError(e.message); }
@@ -505,9 +492,15 @@ function renderResult(duel) {
 
 function backToLobby() { window.history.replaceState({}, document.title, window.location.pathname); loadLobby(); }
 
-async function callAPI(method,params,timeoutMs=30000) {
- const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
- if(r.status==='error') throw new Error(r.message);return r;
+async function callAPI(method, params, timeoutMs=20000) {
+  const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
+    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
+    else { opts.method = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
+    const resp = await fetch(url, opts); clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
+  } catch(e) { clearTimeout(tid); throw e; }
 }
 
 init();

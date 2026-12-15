@@ -168,7 +168,6 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   </div>
 </div>
 
-<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-2RbYerHf';   // << [ใส่ LIFF ID ของหน้า Survival]
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -182,17 +181,9 @@ let isLocked = false;
 let userId = '';
 
 function customAlert(msg) {
-  document.getElementById('ca-msg').textContent = msg;
+  document.getElementById('ca-msg').innerHTML = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
-
-
-let secureRound=null,secureBusy=false;
-async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'survival'});allQs=secureRound.questions;}
-async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
-async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
-async function securePay(){return callAPI('POST',{action:'submit_survival_score',roundToken:secureRound.roundToken});}
-function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
 
 async function init() {
   try {
@@ -200,7 +191,11 @@ async function init() {
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
     userId = (await liff.getProfile()).userId;
-    allQs = []; // Questions are obtained only when a server round starts.
+    const data = await callAPI('GET', { action:'get_questions', userId: userId });
+    
+    if (data.status === 'error') throw new Error(data.message);
+    allQs = data.questions || [];
+    if (allQs.length === 0) throw new Error(`ไม่พบข้อมูลคลังข้อสอบ`);
 
     // โหลด Best Streak มาแสดงหน้าจอ
     try {
@@ -215,12 +210,11 @@ async function init() {
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${UnitSchool.escapeHtml(e.message)}</p>`;
+    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${e.message}</p>`;
   }
 }
 
-async function startGame() {
-  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
+function startGame() {
   document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
   document.getElementById('game-ui').classList.remove('hidden');
   
@@ -236,8 +230,7 @@ function nextQuestion() {
   isLocked = false;
   if(poolQs.length === 0) poolQs = [...allQs].sort(() => Math.random() - 0.5); // ถ้าหมดให้วนซ้ำ
   
-  if(secureRound.done){endGame();return;}
-  currentQ = secureRound.question;
+  currentQ = poolQs.pop();
   document.getElementById('q-text').textContent = currentQ.questionText;
   
   ['A','B','C','D'].forEach(k => {
@@ -249,14 +242,13 @@ function nextQuestion() {
   });
 }
 
-async function selectAnswer(ans) {
+function selectAnswer(ans) {
   if(isLocked) return;
   isLocked = true;
   
-  let result;try{result=await secureAnswer(currentQ,ans);}catch(e){isLocked=false;secureError(e);return;}currentQ.correctAnswer=result.correctAnswer;
   const btn = document.getElementById(`c-${ans}`);
   
-  if (result.correct) {
+  if (ans === currentQ.correctAnswer) {
     // ถูกต้อง
     btn.style.borderColor = 'var(--success)';
     btn.style.background = 'rgba(56,142,60,0.1)';
@@ -291,8 +283,8 @@ function endGame() {
   document.getElementById('end-ui').classList.remove('hidden');
   document.getElementById('end-score').textContent = streak;
   
-  if (secureRound) {
-    securePay().catch(secureError);
+  if (streak > 0) {
+    callAPI('POST', { action: 'submit_survival_score', userId: userId, streak: streak });
   }
 }
 
@@ -336,10 +328,10 @@ async function loadLeaderboardData() {
           <div class="lb-item">
             <div style="font-size:16px; font-weight:800; width:30px; color:var(--muted);">${medal}</div>
             <div style="flex:1; ${isMe}">
-              <div>${UnitSchool.escapeHtml(e.fullName)}</div>
-              <div style="font-size:11px; color:var(--muted);">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
+              <div>${e.fullName}</div>
+              <div style="font-size:11px; color:var(--muted);">${e.rank} ${e.position}</div>
             </div>
-            <div style="font-size:20px; font-weight:800; color:var(--text); font-family:'IBM Plex Mono';">${UnitSchool.escapeHtml(e.streak)}</div>
+            <div style="font-size:20px; font-weight:800; color:var(--text); font-family:'IBM Plex Mono';">${e.streak}</div>
           </div>
         `;
       });
@@ -351,9 +343,21 @@ async function loadLeaderboardData() {
   }
 }
 
-async function callAPI(method,params,timeoutMs=30000) {
- const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
- if(r.status==='error') throw new Error(r.message);return r;
+async function callAPI(method, params, timeoutMs=20000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
+    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
+    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
+    const resp = await fetch(url, opts);
+    clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } catch(e) {
+    clearTimeout(tid);
+    throw e;
+  }
 }
 
 init();
