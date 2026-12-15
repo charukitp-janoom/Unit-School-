@@ -114,7 +114,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg-color); color: v
     <div style="font-size: 60px; margin-bottom: 10px; filter: drop-shadow(0 0 15px var(--gold-glow));">💰</div>
     <div class="title">เกมเศรษฐี</div>
     <div class="subtitle">ตอบคำถาม 15 ระดับ เพื่อชิงเงินรางวัลสูงสุด<br>คุณมี 3 ตัวช่วยในการทำภารกิจ</div>
-    
+
     <button class="btn btn-primary" style="margin-bottom:12px;" onclick="startGame()">▶️ เริ่มเล่นเกม</button>
     <button class="btn btn-outline" style="margin-bottom:12px;" onclick="showLeaderboard()">🏆 ดูทำเนียบ</button>
     <button class="btn" style="background:transparent; border:none; color:var(--text-muted); font-size:14px; box-shadow:none;" onclick="liff.closeWindow()">กลับสู่เมนูหลัก</button>
@@ -142,7 +142,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg-color); color: v
     <div class="choice-btn" id="c-C" onclick="selectAnswer('C')"><span class="c-label">C:</span><span id="t-C">-</span></div>
     <div class="choice-btn" id="c-D" onclick="selectAnswer('D')"><span class="c-label">D:</span><span id="t-D">-</span></div>
   </div>
-  
+
   <button class="btn" style="background:var(--btn-red); margin-top:auto;" onclick="confirmWalkAway()">🏳️ ขอยอมแพ้ (รับรางวัลปัจจุบัน)</button>
 </div>
 
@@ -152,9 +152,9 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg-color); color: v
     <div style="font-size: 60px; margin-bottom: 10px;" id="end-icon">🎯</div>
     <div class="title" style="color:var(--gold);" id="end-title">จบเกม!</div>
     <div class="subtitle" id="end-sub">คุณได้รับรางวัลเงินสดมูลค่า</div>
-    
+
     <div style="font-size:36px; font-weight:800; color:#4caf50; font-family:'IBM Plex Mono'; margin-bottom:24px;" id="end-prize">฿ 0</div>
-    
+
     <button class="btn btn-primary" style="margin-bottom:12px;" onclick="resetGame()">🔄 เล่นใหม่อีกครั้ง</button>
     <button class="btn btn-outline" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ</button>
   </div>
@@ -165,14 +165,15 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg-color); color: v
   <div class="panel-box" style="max-width:100%; padding:20px 15px; height:85vh; display:flex; flex-direction:column;">
     <div class="title" style="font-size:20px; margin-bottom:5px;">🏆 ทำเนียบเศรษฐี</div>
     <div class="subtitle" style="margin-bottom:15px;">จัดอันดับจากผลงานสูงสุด</div>
-    
+
     <div id="lb-loading" style="color:var(--gold); font-weight:700;">กำลังรวบรวมข้อมูล...</div>
     <div class="lb-container" id="lb-list" style="display:none;"></div>
-    
+
     <button class="btn btn-outline" style="margin-top:auto;" onclick="closeLeaderboard()">← กลับสู่หน้าหลัก</button>
   </div>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-qTXoc8Mw';   // << LIFF ID ของเกมเศรษฐี
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -195,7 +196,7 @@ let usedSwitch = false;
 function showModal(msg, title="แจ้งเตือน", icon="⚠️", isConfirm=false, confirmCb=null) {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   if(isConfirm) {
     document.getElementById('ca-btn-group').innerHTML = `
       <button class="ca-btn ca-btn-cancel" onclick="document.getElementById('custom-alert').classList.remove('active')">ยกเลิก</button>
@@ -213,37 +214,42 @@ function showScreen(id) {
   document.getElementById(id).classList.remove('hidden');
 }
 
+
+let secureRound=null,secureBusy=false;
+async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'game'});allQs=secureRound.questions;}
+async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
+async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
+async function securePay(){return callAPI('POST',{action:'submit_game_score',roundToken:secureRound.roundToken});}
+function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
+
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
-    
+
     userId = (await liff.getProfile()).userId;
-    const data = await callAPI('GET', { action:'get_questions', userId: userId });
-    
-    if (data.status === 'error') throw new Error(data.message);
-    allQs = data.questions || [];
-    if (allQs.length < 15) throw new Error(`ข้อสอบในระบบมีไม่พอ (มี ${allQs.length} ข้อ / ต้องการ 15 ข้อ)`);
+    allQs = []; // Questions are obtained only when a server round starts.
 
     document.getElementById('ov-load').classList.add('hidden');
     showScreen('start-ui');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:#ff5252; margin-top:10px;">${e.message}</p>`;
+    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:#ff5252; margin-top:10px;">${UnitSchool.escapeHtml(e.message)}</p>`;
   }
 }
 
 function resetGame() {
   currentLvl = 1; guaranteedPrizeIndex = 0;
   used50 = false; usedPhone = false; usedSwitch = false;
-  
+
   document.getElementById('ll-50').classList.remove('used');
   document.getElementById('ll-phone').classList.remove('used');
   document.getElementById('ll-switch').classList.remove('used');
   showScreen('start-ui');
 }
 
-function startGame() {
-  gameQs = [...allQs].sort(() => Math.random() - 0.5).slice(0, 15);
+async function startGame() {
+  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
+  gameQs = [...allQs];
   showScreen('game-ui');
   loadQuestion();
 }
@@ -251,11 +257,11 @@ function startGame() {
 function loadQuestion() {
   isAnswerLocked = false;
   const q = gameQs[currentLvl - 1];
-  
+
   document.getElementById('g-level').textContent = `คำถามที่ ${currentLvl} / 15`;
   document.getElementById('g-prize').textContent = `฿ ${PRIZES[currentLvl]}`;
   document.getElementById('q-text').textContent = q.questionText;
-  
+
   ['A','B','C','D'].forEach(k => {
     const btn = document.getElementById(`c-${k}`);
     btn.className = 'choice-btn';
@@ -265,17 +271,19 @@ function loadQuestion() {
   });
 }
 
-function selectAnswer(ans) {
+async function selectAnswer(ans) {
   if (isAnswerLocked) return;
   isAnswerLocked = true;
-  
+
   const q = gameQs[currentLvl - 1];
   const btn = document.getElementById(`c-${ans}`);
   btn.classList.add('selected');
-  
-  // [FIX BUG]: Check with actual correctAnswer
+
+  let result;try{result=await secureAnswer(q,ans);}catch(e){isAnswerLocked=false;secureError(e);return;}
+  q.correctAnswer=result.correctAnswer;
+  // server feedback
   setTimeout(() => {
-    if (ans === q.correctAnswer) {
+    if (result.correct) {
       btn.classList.replace('selected', 'correct');
       setTimeout(() => { handleCorrect(); }, 1200);
     } else {
@@ -289,7 +297,7 @@ function selectAnswer(ans) {
 function handleCorrect() {
   if (currentLvl === 5) guaranteedPrizeIndex = 5;
   if (currentLvl === 10) guaranteedPrizeIndex = 10;
-  
+
   if (currentLvl === 15) {
     endGame(15, "สุดยอด! คุณคือเศรษฐีคนใหม่", "🏆");
   } else {
@@ -313,68 +321,19 @@ function endGame(prizeIndex, title, icon) {
   showScreen('end-ui');
   document.getElementById('end-icon').textContent = icon;
   document.getElementById('end-title').textContent = title;
-  
+
   const prizeText = PRIZES[prizeIndex];
   document.getElementById('end-prize').textContent = `฿ ${prizeText}`;
-  
-  if (prizeIndex > 0) {
-    callAPI('POST', { action: 'submit_game_score', userId: userId, prizeIndex: prizeIndex, prizeText: prizeText });
+
+  if (secureRound) {
+    securePay().catch(secureError);
   }
 }
 
 // === Lifelines ===
-function use5050() {
-  if (used50 || isAnswerLocked) return;
-  showModal("ขอใช้สิทธิ์ตัด 2 ตัวเลือกที่ผิดทิ้ง?", "ตัวช่วย 50:50", "✂️", true, () => {
-    used50 = true;
-    document.getElementById('ll-50').classList.add('used');
-    const q = gameQs[currentLvl - 1];
-    let wrongKeys = ['A','B','C','D'].filter(k => k !== q.correctAnswer);
-    wrongKeys = wrongKeys.sort(() => Math.random() - 0.5).slice(0, 2);
-    wrongKeys.forEach(k => { document.getElementById(`c-${k}`).classList.add('hidden-choice'); });
-  });
-}
-
-function usePhone() {
-  if (usedPhone || isAnswerLocked) return;
-  showModal("ขอใช้สิทธิ์โทรหาเพื่อน?", "ตัวช่วยโทรศัพท์", "📞", true, () => {
-    usedPhone = true;
-    document.getElementById('ll-phone').classList.add('used');
-    
-    document.getElementById('ov-load').classList.remove('hidden');
-    document.querySelector('.spinner').style.display = 'none';
-    document.querySelector('#ov-load div:last-child').textContent = '📞 กำลังต่อสาย...';
-    
-    setTimeout(() => {
-      document.getElementById('ov-load').classList.add('hidden');
-      document.querySelector('.spinner').style.display = 'block';
-      const q = gameQs[currentLvl - 1];
-      const isCorrect = Math.random() > 0.15; // 85% accuracy
-      let ans = q.correctAnswer;
-      if (!isCorrect) {
-        let wrongKeys = ['A','B','C','D'].filter(k => k !== q.correctAnswer && !document.getElementById(`c-${k}`).classList.contains('hidden-choice'));
-        if (wrongKeys.length > 0) ans = wrongKeys[Math.floor(Math.random() * wrongKeys.length)];
-      }
-      showModal(`เพื่อนของคุณบอกว่า:<br><br><b style="color:var(--gold); font-size:18px;">"คิดว่าน่าจะเป็นข้อ ${ans} นะ"</b>`, 'เพื่อนสายตรง', '📞');
-    }, 2000);
-  });
-}
-
-function useSwitch() {
-  if (usedSwitch || isAnswerLocked) return;
-  showModal("ขอเปลี่ยนคำถามในระดับเดียวกัน?", "เปลี่ยนคำถาม", "🔄", true, () => {
-    usedSwitch = true;
-    document.getElementById('ll-switch').classList.add('used');
-    const newQ = allQs.filter(q => !gameQs.includes(q)).sort(() => Math.random() - 0.5)[0];
-    if (newQ) {
-      gameQs[currentLvl - 1] = newQ;
-      loadQuestion();
-    } else {
-      showModal("คลังข้อสอบไม่มีข้อเหลือแล้ว!", "ล้มเหลว", "❌");
-    }
-  });
-}
-
+async function use5050(){if(used50||isAnswerLocked)return;isAnswerLocked=true;try{const r=await secureHint('50');used50=true;document.getElementById('ll-50').classList.add('used');r.remove.forEach(k=>document.getElementById('c-'+k).classList.add('hidden-choice'));}catch(e){secureError(e);}finally{isAnswerLocked=false;}}
+async function usePhone(){if(usedPhone||isAnswerLocked)return;isAnswerLocked=true;try{const r=await secureHint('phone');usedPhone=true;document.getElementById('ll-phone').classList.add('used');showModal('เพื่อนแนะนำข้อ '+r.answer,'เพื่อนสายตรง','📞');}catch(e){secureError(e);}finally{isAnswerLocked=false;}}
+async function useSwitch(){if(usedSwitch||isAnswerLocked)return;isAnswerLocked=true;try{await secureHint('switch');usedSwitch=true;document.getElementById('ll-switch').classList.add('used');gameQs[currentLvl-1]=secureRound.question;loadQuestion();}catch(e){secureError(e);}finally{isAnswerLocked=false;}}
 // === Leaderboard ===
 async function showLeaderboard() {
   showScreen('lb-ui');
@@ -400,22 +359,22 @@ async function loadLeaderboardData() {
 
     const list = document.getElementById('lb-list');
     list.innerHTML = '';
-    
+
     if (res.leaderboard.length === 0) {
       list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted); font-size:13px;">ยังไม่มีผู้เข้าแข่งขัน</div>';
     } else {
       res.leaderboard.forEach((e, i) => {
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
         const isMe = e.userId === userId ? 'color:var(--gold); font-weight:800;' : '';
-        
+
         list.innerHTML += `
           <div class="lb-item">
             <div class="lb-rank">${medal}</div>
             <div style="flex:1;">
-              <div style="${isMe}">${e.fullName}</div>
-              <div style="font-size:11px; color:var(--text-muted);">${e.rank} ${e.position}</div>
+              <div style="${isMe}">${UnitSchool.escapeHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:var(--text-muted);">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
             </div>
-            <div class="lb-prize">฿${e.prizeText}</div>
+            <div class="lb-prize">฿${UnitSchool.escapeHtml(e.prizeText)}</div>
           </div>
         `;
       });
@@ -427,15 +386,9 @@ async function loadLeaderboardData() {
   }
 }
 
-async function callAPI(method, params, timeoutMs=30000) {
-  const ctrl = new AbortController(); const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts); clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
-  } catch(e) { clearTimeout(tid); throw e; }
+async function callAPI(method,params,timeoutMs=30000) {
+ const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
+ if(r.status==='error') throw new Error(r.message);return r;
 }
 
 init();

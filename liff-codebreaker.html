@@ -101,7 +101,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <div style="font-size: 80px; margin-bottom: 10px; filter: drop-shadow(0 0 20px red);">💣</div>
   <div class="title">เกมกู้ระเบิด</div>
   <div class="subtitle">ระวัง! ตัดสายที่ <b>"ผิด"</b> ทิ้ง 3 สายเพื่อกู้ระเบิด<br>หากเผลอตัดสายที่เป็น "คำตอบที่ถูก" ระเบิดจะทำงานทันที!</div>
-  
+
   <button class="btn btn-red" onclick="startGame()">✂️ เข้าสู่ภารกิจกู้ระเบิด</button>
   <button class="btn" onclick="showLeaderboard()">🏆 ทำเนียบ</button>
   <button class="btn" style="background:transparent; border:none; font-size:14px; color:#888;" onclick="liff.closeWindow()">กลับหน้าหลัก</button>
@@ -146,11 +146,11 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <div style="font-size: 60px; margin-bottom: 10px;">💥</div>
   <div class="title" style="color:var(--red);">ระเบิดทำงาน!</div>
   <div style="color:var(--muted); margin-bottom:10px;" id="fail-reason">คุณเผลอตัดสายที่ถูกต้องไป!</div>
-  
+
   <div style="margin-top:20px;">กู้ระเบิดสำเร็จ</div>
   <div class="end-score" id="end-score">0</div>
   <div style="font-size: 14px; color:var(--muted); margin-bottom: 30px;">ลูก</div>
-  
+
   <button class="btn btn-red" onclick="startGame()">🔄 ทำภารกิจใหม่</button>
   <button class="btn" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ</button>
 </div>
@@ -159,13 +159,14 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 <div id="lb-ui" class="screen hidden" style="justify-content: flex-start;">
   <div class="title" style="font-size:24px;">🏆 ทำเนียบ EOD</div>
   <div class="subtitle" style="margin-bottom: 16px;">จัดอันดับจากจำนวนระเบิดที่กู้สำเร็จ</div>
-  
+
   <div id="lb-loading" style="color:var(--red); margin: 20px 0;">กำลังตรวจสอบข้อมูล...</div>
   <div class="lb-container" id="lb-list" style="display:none;"></div>
-  
+
   <button class="btn" style="margin-top: auto;" onclick="closeLeaderboard()">← ย้อนกลับ</button>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-TPwZKTKt'; // << [ใส่ LIFF ID ของหน้ากู้ระเบิด]
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -184,26 +185,30 @@ let startTime = 0;
 let timerInterval = null;
 
 function customAlert(msg) {
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
+
+
+let secureRound=null,secureBusy=false;
+async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'codebreaker'});allQs=secureRound.questions;}
+async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
+async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
+async function securePay(){return callAPI('POST',{action:'submit_codebreaker_score',roundToken:secureRound.roundToken});}
+function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
 
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
-    
+
     userId = (await liff.getProfile()).userId;
-    const data = await callAPI('GET', { action:'get_questions', userId: userId });
-    
-    if (data.status === 'error') throw new Error(data.message);
-    allQs = data.questions || [];
-    if (allQs.length === 0) throw new Error(`ไม่พบข้อสอบในระบบ`);
+    allQs = []; // Questions are obtained only when a server round starts.
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa;">${e.message}</p>`;
+    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa;">${UnitSchool.escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -216,20 +221,22 @@ function shuffleArray(array) {
   return arr;
 }
 
-function startGame() {
+async function startGame() {
+  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
   document.getElementById('start-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.add('hidden');
   document.getElementById('game-ui').classList.remove('hidden');
-  
+
   score = 0;
   document.getElementById('score').textContent = '0';
-  gamePool = shuffleArray(allQs);
+  gamePool = [...allQs];
   currentQIndex = 0;
-  
+
   loadNextBomb();
 }
 
 function loadNextBomb() {
+  if(secureRound.done){explodeBomb('จบรอบแล้ว');return;}
   isLocked = false;
   wiresCutCount = 0;
 
@@ -237,7 +244,7 @@ function loadNextBomb() {
     gamePool = gamePool.concat(shuffleArray(allQs));
   }
 
-  const q = gamePool[currentQIndex];
+  const q = secureRound.question;
   document.getElementById('q-text').textContent = q.questionText;
   currentCorrectAnswer = (q.correctAnswer || '').toUpperCase();
 
@@ -248,14 +255,14 @@ function loadNextBomb() {
     const row = document.getElementById(`row-${i}`);
     const btn = document.getElementById(`btn-${i}`);
     row.classList.remove('cut');
-    
+
     if (i < shuffledKeys.length) {
       row.style.display = 'flex';
       const key = shuffledKeys[i];
       btn.textContent = q.choices[key];
       btn.setAttribute('data-real-key', key);
     } else {
-      row.style.display = 'none'; 
+      row.style.display = 'none';
     }
   }
 
@@ -264,15 +271,15 @@ function loadNextBomb() {
 
 function startTimer() {
   clearInterval(timerInterval);
-  startTime = Date.now();
+  startTime = secureRound.questionDeadline - TIME_LIMIT;
   document.getElementById('timer').style.color = 'var(--red)';
-  
+
   timerInterval = setInterval(() => {
     const elapsed = Date.now() - startTime;
     const timeLeft = Math.max(0, TIME_LIMIT - elapsed);
-    
+
     document.getElementById('timer').textContent = (timeLeft / 1000).toFixed(1);
-    
+
     if (timeLeft <= 0) {
       clearInterval(timerInterval);
       explodeBomb("เวลาหมด! ระเบิดทำงาน");
@@ -280,32 +287,33 @@ function startTimer() {
   }, 50);
 }
 
-function cutWire(index) {
+async function cutWire(index) {
   if (isLocked) return;
-  
+
   const row = document.getElementById(`row-${index}`);
-  if (row.classList.contains('cut')) return; 
+  if (row.classList.contains('cut')) return;
 
   const btn = document.getElementById(`btn-${index}`);
   const realKey = btn.getAttribute('data-real-key');
-  
+
   // กู้ระเบิดต้องตัดสายที่ผิดทิ้ง ถ้าตัดสายที่ถูกต้องระเบิดจะตู้ม!
-  if (realKey === currentCorrectAnswer) {
+  isLocked=true;let result;try{result=await secureAnswer(secureRound.question,realKey);}catch(e){isLocked=false;secureError(e);return;}isLocked=false;
+  if (!result.correct) {
     row.classList.add('cut');
     explodeBomb("คุณเผลอตัดสายที่ถูกต้องไป!");
   } else {
     row.classList.add('cut');
     wiresCutCount++;
-    
+
     const totalWrongWires = Array.from(document.querySelectorAll('.wire-row')).filter(r => r.style.display !== 'none').length - 1;
-    
+
     if (wiresCutCount >= totalWrongWires) {
       isLocked = true;
       clearInterval(timerInterval);
       document.getElementById('timer').style.color = 'var(--green)';
       score++;
       document.getElementById('score').textContent = score;
-      
+
       setTimeout(() => {
         currentQIndex++;
         loadNextBomb();
@@ -317,21 +325,21 @@ function cutWire(index) {
 function explodeBomb(reason) {
   isLocked = true;
   clearInterval(timerInterval);
-  
+
   const flash = document.createElement('div');
   flash.className = 'flash';
   document.body.appendChild(flash);
   setTimeout(() => flash.remove(), 1500);
 
   document.getElementById('fail-reason').textContent = reason;
-  
+
   setTimeout(() => {
     document.getElementById('game-ui').classList.add('hidden');
     document.getElementById('end-ui').classList.remove('hidden');
     document.getElementById('end-score').textContent = score;
-    
-    if (score > 0) {
-      callAPI('POST', { action: 'submit_codebreaker_score', userId: userId, defusedCount: score });
+
+    if (secureRound) {
+      securePay().catch(secureError);
     }
   }, 1500);
 }
@@ -363,22 +371,22 @@ async function loadLeaderboardData() {
 
     const list = document.getElementById('lb-list');
     list.innerHTML = '';
-    
+
     if (res.leaderboard.length === 0) {
       list.innerHTML = '<div style="text-align:center; padding:20px; color:#777;">ยังไม่มีใครกู้ระเบิดได้สำเร็จ</div>';
     } else {
       res.leaderboard.forEach((e, i) => {
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
         const isMe = e.userId === userId ? 'color:var(--red); font-weight:800;' : '';
-        
+
         list.innerHTML += `
           <div class="lb-item">
             <div style="font-size:16px; font-weight:800; width:30px; color:#aaa;">${medal}</div>
             <div style="flex:1; ${isMe}">
-              <div>${e.fullName}</div>
-              <div style="font-size:11px; color:#666;">${e.rank} ${e.position}</div>
+              <div>${UnitSchool.escapeHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:#666;">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
             </div>
-            <div style="font-size:18px; font-weight:800; color:var(--green); font-family:monospace;">${e.defusedCount}</div>
+            <div style="font-size:18px; font-weight:800; color:var(--green); font-family:monospace;">${UnitSchool.escapeHtml(e.defusedCount)}</div>
           </div>
         `;
       });
@@ -390,16 +398,9 @@ async function loadLeaderboardData() {
   }
 }
 
-async function callAPI(method, params, timeoutMs=20000) {
-  const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts); clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
-  } catch(e) { clearTimeout(tid); throw e; }
+async function callAPI(method,params,timeoutMs=30000) {
+ const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
+ if(r.status==='error') throw new Error(r.message);return r;
 }
 
 init();

@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Minimal DOM with native-like select state and detached-node lookup. No network or packages.
+class Element {
+  constructor(tag) { this.tagName=tag; this.children=[]; this.style={}; this._text=''; this._value=''; }
+  setAttribute(k,v){this[k]=v;}
+  append(...nodes) { for(const n of nodes){n.parent=this;this.children.push(n);} }
+  replaceChildren(...nodes) { for(const c of this.children)c.parent=null;this.children=[];this._text='';this.append(...nodes); }
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this);this.parent=null;}
+  set textContent(v){this.replaceChildren();this._text=String(v);}
+  get textContent(){return this._text+this.children.map(c=>c.textContent).join('');}
+  get options(){return this.children.filter(c=>c.tagName==='option');}
+  get selectedOptions(){return this.options.filter(o=>o.selected);}
+  add(o){this.append(o);if(!this.multiple){if(o.selected)this.options.forEach(x=>{if(x!==o)x.selected=false;});else if(!this.options.some(x=>x.selected))o.selected=true;}}
+  get value(){return this.tagName==='select'?(this.selectedOptions[0]?.value||''):this._value;}
+  set value(v){if(this.tagName==='select')this.options.forEach(o=>o.selected=o.value===v);else this._value=String(v);}
+  querySelectorAll(tag){return this.children.flatMap(c=>[...(c.tagName===tag?[c]:[]),...c.querySelectorAll(tag)]);}
+}
+function Option(label,value,defaultSelected,selected){const o=new Element('option');o.textContent=label;o.value=value;o.selected=!!selected;return o;}
+const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
+async function page(file,handler,{saved={},now=1800000000000}={}){
+  const body=new Element('body'),app=new Element('main'),error=new Element('p');app.id='app';error.id='error';body.append(app,error);
+  const calls=[],intervals=new Map(),storage=new Map(Object.entries(saved));let next=0;
+  class Clock extends Date{static now(){return now;}}
+  const context=vm.createContext({document:{getElementById:id=>[body,...body.querySelectorAll('main'),...body.querySelectorAll('p'),...body.querySelectorAll('select'),...body.querySelectorAll('input')].find(e=>e.id===id),createElement:t=>new Element(t),createTextNode:t=>{const e=new Element('#text');e.textContent=t;return e;},documentElement:{style:{setProperty(){}}}},Option,URL,CSS:{supports:()=>true},Date:Clock,setInterval:fn=>{intervals.set(++next,fn);return next;},clearInterval:id=>intervals.delete(id),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},liff:{init:async()=>{},isLoggedIn:()=>true,getProfile:async()=>({userId:'U',displayName:'<img onerror=boom>'}),closeWindow(){}},window:{UnitSchool:{request:async(url,method,params,timeout)=>{calls.push({url,method,params:JSON.parse(JSON.stringify(params)),timeout});return handler(params,method);}}}});
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');assert.match(html,/<script src="unit-school-client.js"><\/script><script>/);assert.doesNotMatch(html,/\son(?:click|submit|change)=/);
+  const code=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');new vm.Script(code,{filename:file}).runInContext(context);await flush();
+  return {app,error,calls,storage,intervals,context,buttons:()=>app.querySelectorAll('button'),button:label=>app.querySelectorAll('button').find(b=>b.textContent===label),async tick(ms){now+=ms;for(const fn of [...intervals.values()])fn();await flush();}};
+}
+const question={questionId:'Q',questionText:'<img src=x onerror=boom>',choices:{A:'<script>boom</script>',B:'No'}};
+const attempt=(id='EX1',deadline=1800000060000)=>({status:'ok',attemptId:id,questions:[question],member:{fullName:'<b>Soldier</b>',unit:'Old unit'},startedAt:1800000000000,deadline,examTimeMinutes:20});
+const result={status:'ok',totalScore:0,maxScore:1,percentage:0,passed:false,previousBest:1,earnedPoints:0,results:[{qid:'Q',userAnswer:'B',correct:'A',isCorrect:false}]};
+function examHandler(overrides={}){return p=>{if(p.action==='get_subjects')return {status:'ok',subjects:[{name:'S',count:1}],completedSubjects:['S'],config:{examPassPercent:80},...overrides.subjects};if(p.action==='start_exam')return overrides.start?overrides.start():attempt();if(p.action==='submit_exam')return overrides.submit?overrides.submit(p):result;throw Error(p.action);};}
+async function begin(p){p.app.querySelectorAll('select')[0].value='S';await p.button('เริ่มทดสอบ').onclick();await flush();}
+
+test('millisecond deadline overrides configured minutes; timeout submits snapshot identifiers once',async()=>{const p=await page('liff-exam.html',examHandler());await begin(p);assert.match(p.app.textContent,/1:00/);const radio=p.app.querySelectorAll('input')[0];radio.onchange();await p.tick(61000);const submits=p.calls.filter(c=>c.params.action==='submit_exam');assert.equal(submits.length,1);assert.deepEqual(submits[0].params,{action:'submit_exam',userId:'U',subject:'S',attemptId:'EX1',answers:{Q:'A'}});assert.equal(submits[0].method,'POST');assert.equal(p.intervals.size,0);assert.match(p.app.textContent,/คะแนนสูงสุด: 1 • เหรียญเพิ่ม: 0/);assert.equal(p.error.textContent,'');assert.equal(p.app.querySelectorAll('script').length,0);});
+
+test('retake starts a new attempt and clears completed answers; repeated submit is inert',async()=>{let starts=0;const p=await page('liff-exam.html',examHandler({start:()=>attempt('EX'+(++starts))}));await begin(p);p.app.querySelectorAll('input')[1].onchange();await p.button('ส่งคำตอบ').onclick();const oldSubmit=p.button('ยืนยันส่งคำตอบ');await oldSubmit.onclick();await oldSubmit.onclick();assert.equal(p.calls.filter(c=>c.params.action==='submit_exam').length,1);await p.button('สอบอีกครั้ง').onclick();assert.equal(starts,2);assert.equal(p.app.querySelectorAll('input').some(i=>i.checked),false);await p.button('ส่งคำตอบ').onclick();if(p.button('ยืนยันส่งคำตอบ'))await p.button('ยืนยันส่งคำตอบ').onclick();if(p.button('ยืนยันส่งคำตอบ'))await p.button('ยืนยันส่งคำตอบ').onclick();assert.equal(p.calls.at(-1).params.attemptId,'EX2');assert.equal(p.error.textContent,'');});
+
+test('expired matching restore auto-submits immediately without trusting saved time',async()=>{const p=await page('liff-exam.html',examHandler({start:()=>attempt('EX1',1799999999999)}),{saved:{exam_U_S:JSON.stringify({attemptId:'EX1',answers:{Q:'B'},time:999999})}});await begin(p);assert.equal(p.calls.filter(c=>c.params.action==='submit_exam').length,1);assert.equal(p.calls.at(-1).params.answers.Q,'B');assert.equal(p.intervals.size,0);});
+
+test('old attempt answers are ignored; current matching valid answers restore',async()=>{for(const id of ['OLD','EX1']){const p=await page('liff-exam.html',examHandler(),{saved:{exam_U_S:JSON.stringify({attemptId:id,answers:{Q:'B',unknown:'A'}})}});await begin(p);await p.button('ส่งคำตอบ').onclick();if(p.button('ยืนยันส่งคำตอบ'))await p.button('ยืนยันส่งคำตอบ').onclick();assert.deepEqual(p.calls.at(-1).params.answers,id==='EX1'?{Q:'B'}:{});}});
+
+test('retake disabled blocks completed options and hides result retake; validation errors are caught',async()=>{const p=await page('liff-exam.html',examHandler({subjects:{examRetake:false,completedSubjects:[]}}));await p.button('เริ่มทดสอบ').onclick();assert.match(p.error.textContent,/โปรดเลือกวิชา/);await begin(p);await p.button('ส่งคำตอบ').onclick();if(p.button('ยืนยันส่งคำตอบ'))await p.button('ยืนยันส่งคำตอบ').onclick();assert.equal(p.button('สอบอีกครั้ง'),undefined);assert.equal(p.app.querySelectorAll('select')[0].options[1].disabled,true);});
+
+test('failed submit exposes working retry and new-round actions without losing attempt',async()=>{let tries=0;const p=await page('liff-exam.html',examHandler({submit:()=>{if(++tries===1)throw Error('offline');return {...result,earnedPoints:5};}}));await begin(p);await p.button('ส่งคำตอบ').onclick();if(p.button('ยืนยันส่งคำตอบ'))await p.button('ยืนยันส่งคำตอบ').onclick();assert.match(p.error.textContent,/offline/);await p.button('ลองส่งคำตอบอีกครั้ง').onclick();assert.match(p.app.textContent,/เหรียญเพิ่ม: 5/);assert.equal(p.calls.filter(c=>c.params.action==='submit_exam').length,2);});
+
+test('registration preserves legacy unit, position, courses with empty options, allows existing member while closed',async()=>{const member={rank:'ร.อ.',fullName:'Name',nickname:'',position:'Commander',unit:'Legacy unit',courses:['Legacy course','Other']};const p=await page('liff-register.html',p=>p.action==='get_config'?{status:'ok',config:{registrationOpen:false,rankOptions:['ร.อ.'],unitOptions:[],courseOptions:[]}}:p.action==='get_member'?{status:'ok',member}:{status:'ok'});const form=p.app.querySelectorAll('form')[0];assert.equal(p.button('อัปเดตประวัติ').disabled,undefined);await form.onsubmit({preventDefault(){}});const sent=p.calls.at(-1).params;assert.equal(sent.unit,member.unit);assert.equal(sent.position,member.position);assert.deepEqual(sent.courses,member.courses);assert.equal(sent.nickname,'');assert.equal(p.error.textContent,'');});
+
+test('closed registration prevents new signup even if submit event is invoked',async()=>{const p=await page('liff-register.html',p=>p.action==='get_config'?{status:'ok',config:{registrationOpen:false}}:{status:'ok',member:null});await p.app.querySelectorAll('form')[0].onsubmit({preventDefault(){}});assert.equal(p.calls.some(c=>c.params.action==='liff_register'),false);assert.equal(p.button('ยืนยันการรายงานตัว').disabled,true);});
+
+test('expired automatic submit stays locked while network is pending',async()=>{let resolve;const pending=new Promise(r=>resolve=r);const p=await page('liff-exam.html',examHandler({start:()=>attempt('EX1',1799999999999),submit:()=>pending}));await begin(p);await p.button('ส่งคำตอบ').onclick();if(p.button('ยืนยันส่งคำตอบ'))await p.button('ยืนยันส่งคำตอบ').onclick();assert.equal(p.calls.filter(c=>c.params.action==='submit_exam').length,1);resolve(result);await flush();assert.equal(p.intervals.size,0);assert.equal(p.error.textContent,'');});
+
+test('expired saved attempt replaced by server new attempt cannot leak answers or extend deadline',async()=>{const p=await page('liff-exam.html',examHandler({start:()=>attempt('EX2')}),{saved:{exam_U_S:JSON.stringify({attemptId:'EX1',answers:{Q:'A'},deadline:1900000000000,time:99999})}});await begin(p);assert.equal(p.app.querySelectorAll('input').some(i=>i.checked),false);await p.tick(60000);assert.equal(p.calls.at(-1).params.attemptId,'EX2');assert.deepEqual(p.calls.at(-1).params.answers,{});});
+
+test('new signup accepts free-text unit when no units configured',async()=>{const p=await page('liff-register.html',p=>p.action==='get_config'?{status:'ok',config:{unitOptions:[],rankOptions:['พลฯ']}}:p.action==='get_member'?{status:'ok',member:null}:{status:'ok'});const unit=p.app.querySelectorAll('input').find(e=>e.id==='unit');assert.ok(unit);assert.equal(unit.required,true);unit.value='ร.1 พัน.1';p.app.querySelectorAll('input').find(e=>e.id==='fullName').value='Name';p.app.querySelectorAll('input').find(e=>e.id==='position').value='พลปืน';p.app.querySelectorAll('select').find(e=>e.id==='rank').value='พลฯ';await p.app.querySelectorAll('form')[0].onsubmit({preventDefault(){}});assert.equal(p.calls.at(-1).params.unit,'ร.1 พัน.1');});
+
+test('configured units use select; navigation preserves answers and submit requires confirmation',async()=>{const reg=await page('liff-register.html',p=>p.action==='get_config'?{status:'ok',config:{unitOptions:['Unit A']}}:{status:'ok',member:null});assert.ok(reg.app.querySelectorAll('select').find(e=>e.id==='unit'));const p=await page('liff-exam.html',examHandler({start:()=>({...attempt(),questions:[question,{...question,questionId:'Q2',questionText:'Second question'}]})}));await begin(p);assert.equal(p.app.querySelectorAll('input').length,2);p.app.querySelectorAll('input')[0].onchange();assert.match(p.app.textContent,/ตอบแล้ว 1 \/ 2/);await p.button('ข้อถัดไป →').onclick();assert.match(p.app.textContent,/Second question/);await p.button('← ข้อก่อนหน้า').onclick();assert.equal(p.app.querySelectorAll('input')[0].checked,true);await p.button('ส่งคำตอบ').onclick();assert.equal(p.calls.some(c=>c.params.action==='submit_exam'),false);assert.match(p.app.textContent,/ยังไม่ได้ตอบ 1 ข้อ/);await p.button('กลับไปตรวจคำตอบ').onclick();assert.equal(p.button('ยืนยันส่งคำตอบ'),undefined);});

@@ -9,7 +9,7 @@
 <style>
 :root {
   /* Tactical Theme */
-  --primary: #2e7d32; 
+  --primary: #2e7d32;
   --primary-dark: #1b5e20;
   --secondary: #ffca28;
   --bg: #0a0a0a; --surface: #121212; --surf2: #1e1e1e;
@@ -140,7 +140,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
     <div class="t-subj" style="font-family:'IBM Plex Mono'; font-weight:700; color:var(--secondary); font-size:14px;" id="game-score">แต้ม: 0</div>
   </div>
   <div class="timer-bar"><div class="timer-fill" id="timer-bar"></div></div>
-  
+
   <div class="main-area" style="display:flex; flex-direction:column;">
     <div class="q-box">
       <div class="q-num" id="q-label">ข้อ 1 / 5</div>
@@ -161,7 +161,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
     <div class="res-icon" id="res-icon">⏳</div>
     <div class="res-title" id="res-title">รอผลการดวล</div>
     <div class="res-sub" id="res-sub">ฝ่ายตรงข้ามยังไม่ได้รับคำท้า</div>
-    
+
     <div class="vs-grid">
       <div class="vs-col">
         <div class="vs-name" id="res-c-name">Challenger</div>
@@ -175,11 +175,12 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
         <div class="vs-time" id="res-t-time">-</div>
       </div>
     </div>
-    
+
     <button class="btn btn-outline" onclick="backToLobby()">← กลับศูนย์บัญชาการ</button>
   </div>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-UJ4Y1wtX'; // << [ใส่ LIFF ID ของลานประลอง]
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -193,14 +194,14 @@ let timerInt = null, timeLeft = 0;
 function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('ca-btn-group').innerHTML = `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">รับทราบ</button>`;
   document.getElementById('custom-alert').classList.add('active');
 }
 function customConfirm(msg, callback, title="ยืนยันคำสั่ง", icon="❓", btnClass="ca-btn-confirm") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('ca-btn-group').innerHTML = `
     <button class="ca-btn ca-btn-cancel" onclick="closeCustomAlert()">ยกเลิก</button>
     <button class="ca-btn ${btnClass}" id="btn-ca-ok">ยืนยัน</button>
@@ -220,6 +221,14 @@ function showLoading(text) { document.getElementById('ov-load').classList.remove
 function hideLoading() { document.getElementById('ov-load').classList.add('hidden'); }
 function showError(msg) { hideLoading(); customAlert(msg, 'ข้อผิดพลาด', '❌'); }
 
+
+let secureRound=null,secureBusy=false;
+async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'duel'});allQs=secureRound.questions;}
+async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
+async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
+async function securePay(){return callAPI('POST',{action:'submit_duel',roundToken:secureRound.roundToken});}
+function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
+
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
@@ -227,7 +236,7 @@ async function init() {
     const p = await liff.getProfile();
     userId = p.userId; userName = p.displayName;
     document.getElementById('my-name').textContent = userName;
-    
+
     const urlParams = new URLSearchParams(window.location.search);
     const duelId = urlParams.get('duelId');
     if(duelId) await acceptDuel(duelId); else await loadLobby();
@@ -239,31 +248,31 @@ async function loadLobby() {
   try {
     const res = await callAPI('GET', { action: 'get_duel_inbox', userId });
     if(res.status !== 'ok') throw new Error(res.message);
-    
+
     const sel = document.getElementById('sel-target');
     sel.innerHTML = '<option value="">-- เลือกกำลังพลเป้าหมาย --</option>';
     (res.members||[]).forEach(m => {
        const nick = m.nickname ? ` (${m.nickname})` : '';
-       sel.innerHTML += `<option value="${m.userId}">${m.fullName}${nick} [${m.rank}]</option>`;
+       sel.innerHTML += `<option value="${UnitSchool.escapeHtml(m.userId)}">${UnitSchool.escapeHtml(m.fullName)}${UnitSchool.escapeHtml(nick)} [${UnitSchool.escapeHtml(m.rank)}]</option>`;
     });
 
     const pendList = document.getElementById('list-pending');
     const histList = document.getElementById('list-history');
     pendList.innerHTML = ''; histList.innerHTML = '';
-    
+
     let hasPending = false, hasHistory = false;
-    
+
     (res.duels||[]).forEach(d => {
        const isChallenger = d.cId === userId;
        const opponentName = isChallenger ? d.tName : d.cName;
-       
+
        if(d.status === 'PENDING') {
          hasPending = true;
          if(!isChallenger) {
            pendList.innerHTML += `
              <div class="duel-card" style="border-color:var(--secondary);">
                <div class="duel-header">
-                 <div class="duel-title">⚔️ คำท้าจาก: ${d.cName}</div>
+                 <div class="duel-title">⚔️ คำท้าจาก: ${UnitSchool.escapeHtml(d.cName)}</div>
                  <div class="duel-status st-pending">รอดวล</div>
                </div>
                <button class="btn btn-gold" style="padding:10px; font-size:14px;" onclick="acceptDuel('${d.duelId}')">รับคำท้าและดวลทันที</button>
@@ -273,7 +282,7 @@ async function loadLobby() {
            pendList.innerHTML += `
              <div class="duel-card">
                <div class="duel-header">
-                 <div class="duel-title">🎯 ท้าไปยัง: ${d.tName}</div>
+                 <div class="duel-title">🎯 ท้าไปยัง: ${UnitSchool.escapeHtml(d.tName)}</div>
                  <div class="duel-status st-pending" style="background:var(--surf2); color:var(--muted); border-color:var(--border);">รอตอบรับ</div>
                </div>
                <button class="btn btn-outline" style="padding:10px; font-size:14px;" onclick="viewResult('${d.duelId}')">ดูสถานะ</button>
@@ -286,15 +295,15 @@ async function loadLobby() {
          const opScore = isChallenger ? d.tScore : d.cScore;
          const myTime = (isChallenger ? d.cTime : d.tTime) / 1000;
          const opTime = (isChallenger ? d.tTime : d.cTime) / 1000;
-         
+
          let resultText = 'เสมอ', resColor = 'var(--muted)', resBg = 'var(--surf2)';
          if(myScore > opScore || (myScore === opScore && myTime < opTime)) { resultText = 'ชนะ'; resColor = 'var(--success)'; resBg = 'rgba(76,175,80,0.15)'; }
          else if(opScore > myScore || (myScore === opScore && opTime < myTime)) { resultText = 'พ่ายแพ้'; resColor = 'var(--danger)'; resBg = 'rgba(255,82,82,0.15)'; }
-         
+
          histList.innerHTML += `
            <div class="duel-card" onclick="viewResult('${d.duelId}')" style="cursor:pointer; transition:0.2s;">
              <div class="duel-header">
-               <div class="duel-title">VS ${opponentName}</div>
+               <div class="duel-title">VS ${UnitSchool.escapeHtml(opponentName)}</div>
                <div class="duel-status" style="background:${resBg}; color:${resColor}; border:1px solid ${resColor};">${resultText}</div>
              </div>
              <div class="score-row">
@@ -311,10 +320,10 @@ async function loadLobby() {
          `;
        }
     });
-    
+
     if(!hasPending) pendList.innerHTML = '<div style="text-align:center; color:var(--muted); font-size:13px; padding:20px; border:1px dashed var(--border); border-radius:12px;">ไม่มีคำท้าที่รออยู่</div>';
     if(!hasHistory) histList.innerHTML = '<div style="text-align:center; color:var(--muted); font-size:13px;">ยังไม่มีประวัติการประลอง</div>';
-    
+
     hideLoading(); showScreen('lobby-ui');
   } catch(e) { showError(e.message); }
 }
@@ -322,19 +331,19 @@ async function loadLobby() {
 async function initiateDuel() {
   const targetId = document.getElementById('sel-target').value;
   if(!targetId) return customAlert('กรุณาเลือกกำลังพลที่ต้องการท้าประลอง!', 'แจ้งเตือน', '⚠️');
-  
+
   customConfirm('คุณพร้อมที่จะทำแบบทดสอบแบบสุ่ม 5 ข้อ (จับเวลา) เพื่อส่งคำท้าไปหรือไม่?', async () => {
     showLoading('กำลังเตรียมสนาม...');
     try {
-      const res = await callAPI('GET', { action: 'get_questions', userId });
+      const res = await callAPI('POST', {action:'create_duel',targetId});secureRound=res;
       if(res.status !== 'ok') throw new Error(res.message);
-      
+
       const allQs = res.questions || [];
       if(allQs.length < 5) throw new Error('คลังข้อสอบมีไม่เพียงพอสำหรับการประลอง');
-      
-      questions = allQs.sort(() => Math.random() - 0.5).slice(0, 5);
+
+      questions = allQs;
       currentDuel = { cId: userId, tId: targetId, isCreating: true, qIds: questions.map(q => q.questionId) };
-      
+
       hideLoading(); startGame();
     } catch(e) { showError(e.message); }
   }, 'เริ่มการประลอง', '⚔️');
@@ -345,35 +354,37 @@ async function acceptDuel(duelId) {
   try {
     const res = await callAPI('GET', { action: 'get_duel_data', duelId });
     if(res.status !== 'ok') throw new Error(res.message);
-    
-    currentDuel = res.duel;
+
+    secureRound=res;currentDuel = res.duel;
     questions = res.questions;
-    
-    if(currentDuel.status === 'COMPLETED' || currentDuel.cId === userId) {
+
+    if(currentDuel.status === 'COMPLETED' || res.paid) {
       hideLoading();
       return renderResult(currentDuel);
     }
-    
+
+    if(currentDuel.cId === userId){currentDuel.isCreating=true;hideLoading();startGame();return;}
     hideLoading();
-    customConfirm(`<b>${currentDuel.cName}</b> ได้ส่งคำท้าประลองมาให้คุณ!<br><br>พร้อมที่จะทำแบบทดสอบ 5 ข้อแข่งขันเวลาหรือไม่?`, () => {
+    customConfirm(`<b>${UnitSchool.escapeHtml(currentDuel.cName)}</b> ได้ส่งคำท้าประลองมาให้คุณ!<br><br>พร้อมที่จะทำแบบทดสอบ 5 ข้อแข่งขันเวลาหรือไม่?`, () => {
       startGame();
     }, 'รับคำท้า', '⚔️', 'ca-btn-confirm');
   } catch(e) { showError(e.message); }
 }
 
 function startGame() {
-  currentQ = 0; gameScore = 0; totalTimeMs = 0; gameStartTime = Date.now();
+  currentQ = secureRound.index || 0; gameScore = secureRound.score || 0; totalTimeMs = 0; gameStartTime = Date.now();
+  document.getElementById("game-score").textContent = "แต้ม: "+gameScore;
   showScreen('game-ui');
   loadQuestion();
 }
 
 function loadQuestion() {
   if (currentQ >= questions.length) { endDuel(); return; }
-  
+
   const q = questions[currentQ];
   document.getElementById('q-label').textContent = `ข้อ ${currentQ + 1} / ${questions.length}`;
   document.getElementById('q-text').textContent = q.questionText;
-  
+
   ['A','B','C','D'].forEach(k => {
     const btn = document.getElementById(`c-${k}`);
     document.getElementById(`t-${k}`).textContent = q.choices[k] || '-';
@@ -382,56 +393,58 @@ function loadQuestion() {
     btn.style.opacity = '1';
     btn.style.borderColor = 'var(--border)';
   });
-  
-  timeLeft = 10000; qStartTime = Date.now();
+
+  timeLeft = Math.max(0,secureRound.questionDeadline-Date.now()); qStartTime = Date.now();
   clearInterval(timerInt);
-  
+
   timerInt = setInterval(() => {
-    timeLeft -= 50;
+    timeLeft = Math.max(0,secureRound.questionDeadline-Date.now());
     const pct = Math.max(0, (timeLeft / 10000) * 100);
     const bar = document.getElementById('timer-bar');
     bar.style.width = pct + '%';
     bar.style.background = pct > 30 ? 'var(--secondary)' : 'var(--danger)';
-    
+
     if(timeLeft <= 0) { clearInterval(timerInt); submitAnswer(''); }
   }, 50);
 }
 
-function submitAnswer(ans) {
+async function submitAnswer(ans) {
+  if(secureBusy)return;secureBusy=true;
   clearInterval(timerInt);
   const timeTaken = Date.now() - qStartTime;
   totalTimeMs += timeTaken;
-  
+
   const q = questions[currentQ];
-  const isCorrect = !!ans && ans === q.correctAnswer;
-  
+  let result;try{result=await secureAnswer(q,ans);}catch(e){secureError(e);return;}
+  const isCorrect=result.correct;
+
   if(isCorrect && ans !== '') {
     const timeBonus = Math.floor((Math.max(0, 10000 - timeTaken) / 10000) * 50);
-    gameScore += (100 + timeBonus);
+    gameScore = result.score;
     document.getElementById('game-score').textContent = `แต้ม: ${gameScore}`;
     if(ans) document.getElementById(`c-${ans}`).style.borderColor = 'var(--success)';
   } else {
     if(ans) document.getElementById(`c-${ans}`).style.borderColor = 'var(--danger)';
   }
-  
+
   ['A','B','C','D'].forEach(k => { document.getElementById(`c-${k}`).style.pointerEvents = 'none'; });
-  
-  setTimeout(() => { currentQ++; loadQuestion(); }, 600);
+
+  setTimeout(() => { secureBusy=false;currentQ++; loadQuestion(); }, 600);
 }
 
 async function endDuel() {
   showLoading('กำลังส่งรายงานการประลอง...');
   try {
     if(currentDuel.isCreating) {
-      const res = await callAPI('POST', { action: 'create_duel', userId, targetId: currentDuel.tId, score: gameScore, timeMs: totalTimeMs, qIds: currentDuel.qIds });
+      const res = await securePay();
       if(res.status !== 'ok') throw new Error(res.message);
       customAlert('ส่งคำท้าประลองไปยังคู่ต่อสู้เรียบร้อยแล้ว!', 'สำเร็จ', '📤');
       backToLobby();
     } else {
-      const res = await callAPI('POST', { action: 'submit_duel', userId, duelId: currentDuel.duelId, score: gameScore, timeMs: totalTimeMs });
+      const res = await securePay();
       if(res.status !== 'ok') throw new Error(res.message);
-      
-      const updatedDuel = { ...currentDuel, tScore: gameScore, tTime: totalTimeMs, status: 'COMPLETED' };
+
+      const updatedDuel = res.duel;
       renderResult(updatedDuel);
     }
   } catch(e) { showError(e.message); }
@@ -453,20 +466,20 @@ function renderResult(duel) {
   const opScore = isC ? duel.tScore : duel.cScore;
   const myTime = (isC ? duel.cTime : duel.tTime) / 1000;
   const opTime = (isC ? duel.tTime : duel.cTime) / 1000;
-  
+
   document.getElementById('res-c-name').textContent = isC ? 'คุณ' : duel.cName;
   document.getElementById('res-t-name').textContent = isC ? duel.tName : 'คุณ';
-  
+
   document.getElementById('res-c-score').textContent = duel.cScore !== '' ? duel.cScore : '?';
   document.getElementById('res-c-time').textContent = duel.cTime !== '' ? (duel.cTime/1000).toFixed(1)+'s' : '-';
-  
+
   document.getElementById('res-t-score').textContent = duel.tScore !== '' ? duel.tScore : '?';
   document.getElementById('res-t-time').textContent = duel.tTime !== '' ? (duel.tTime/1000).toFixed(1)+'s' : '-';
-  
+
   const rIcon = document.getElementById('res-icon');
   const rTitle = document.getElementById('res-title');
   const rSub = document.getElementById('res-sub');
-  
+
   if (duel.status === 'PENDING') {
     rIcon.textContent = '⏳'; rTitle.textContent = 'รอผลการดวล'; rTitle.style.color = 'var(--secondary)';
     rSub.textContent = 'เป้าหมายยังไม่ได้ดำเนินการตอบรับคำท้า';
@@ -475,7 +488,7 @@ function renderResult(duel) {
     if(myScore > opScore) won = true;
     else if(myScore === opScore && myTime < opTime) won = true;
     else if(myScore === opScore && myTime === opTime) tie = true;
-    
+
     if(tie) {
       rIcon.textContent = '🤝'; rTitle.textContent = 'ผลเสมอ'; rTitle.style.color = 'var(--muted)';
       rSub.textContent = 'ฝีมือสูสี กินกันไม่ลง!';
@@ -492,15 +505,9 @@ function renderResult(duel) {
 
 function backToLobby() { window.history.replaceState({}, document.title, window.location.pathname); loadLobby(); }
 
-async function callAPI(method, params, timeoutMs=20000) {
-  const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts); clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
-  } catch(e) { clearTimeout(tid); throw e; }
+async function callAPI(method,params,timeoutMs=30000) {
+ const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
+ if(r.status==='error') throw new Error(r.message);return r;
 }
 
 init();

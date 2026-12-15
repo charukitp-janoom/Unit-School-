@@ -10,7 +10,7 @@
 :root {
   --config-primary: #00d2ff;
   --bg: #090e17; --panel: #151b29;
-  --primary: var(--config-primary); 
+  --primary: var(--config-primary);
   --success: #00e676; --danger: #ff3d00;
   --text: #ffffff; --muted: #8892b0;
 }
@@ -106,7 +106,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
     <div class="app-icon">⚡</div>
     <div class="title">แฟลชการ์ด</div>
     <div class="subtitle">ปัดขวา "จำได้" ปัดซ้าย "จำไม่ได้"<br>ทบทวนความรู้ ยิ่งจำได้มากยิ่งได้แต้มสูง!</div>
-    
+
     <button class="btn btn-primary" onclick="startGame()">▶️ เริ่มทบทวนความรู้</button>
     <button class="btn btn-outline" onclick="showLeaderboard()">🏆 ดูทำเนียบ</button>
     <button class="btn btn-outline" style="background:transparent; border-color:transparent; margin-top:5px; font-size:14px;" onclick="liff.closeWindow()">กลับสู่หน้าหลัก</button>
@@ -134,9 +134,9 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
     <div class="app-icon" style="font-size:60px;">🎯</div>
     <div class="title" style="color:var(--primary);">เสร็จสิ้นการทบทวน</div>
     <div class="subtitle" style="margin-bottom:10px;">คะแนนความจำที่คุณทำได้</div>
-    
+
     <div style="font-size:50px; font-weight:800; color:var(--success); font-family:'IBM Plex Mono'; text-shadow:0 0 20px rgba(0,230,118,0.5); margin-bottom:24px;" id="end-score">0</div>
-    
+
     <button class="btn btn-primary" onclick="startGame()">🔄 ทบทวนอีกครั้ง</button>
     <button class="btn btn-outline" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ</button>
   </div>
@@ -146,13 +146,14 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 <div id="lb-ui" class="screen hidden">
   <div class="title" style="font-size:22px; margin-bottom:5px;">🏆 ทำเนียบยอดฝีมือ</div>
   <div class="subtitle">จัดอันดับจากคะแนนการทบทวนสูงสุด</div>
-  
+
   <div id="lb-loading" style="color:var(--primary); margin: 20px 0; font-weight:700;">กำลังรวบรวมข้อมูล...</div>
   <div class="lb-container" id="lb-list" style="display:none;"></div>
-  
+
   <button class="btn btn-outline" onclick="closeLeaderboard()">← กลับสู่หน้าหลัก</button>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-411iVMXe'; // << [ใส่ LIFF ID ของหน้า Flashcard]
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -168,39 +169,44 @@ let isDragging = false, isFlipped = false;
 let dragListenersBound = false;
 
 function customAlert(msg) {
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
+
+
+let secureRound=null,secureBusy=false;
+async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'flashcard'});allQs=secureRound.questions;}
+async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
+async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
+async function securePay(){return callAPI('POST',{action:'submit_flashcard_score',roundToken:secureRound.roundToken});}
+function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
 
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
-    
+
     userId = (await liff.getProfile()).userId;
-    const data = await callAPI('GET', { action:'get_questions', userId: userId });
-    
-    if (data.status === 'error') throw new Error(data.message);
-    allQs = data.questions || [];
-    if (allQs.length === 0) throw new Error(`ไม่พบข้อมูลในคลังทบทวน`);
+    allQs = []; // Questions are obtained only when a server round starts.
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${e.message}</p>`;
+    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${UnitSchool.escapeHtml(e.message)}</p>`;
   }
 }
 
-function startGame() {
+async function startGame() {
+  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
   document.getElementById('start-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.add('hidden');
   document.getElementById('game-ui').classList.remove('hidden');
-  
+
   score = 0; combo = 0; currentIdx = 0;
   updateHud();
-  
+
   // สุ่มมา 10 ข้อสำหรับการฝึกทบทวน 1 รอบ
-  deck = [...allQs].sort(() => Math.random() - 0.5).slice(0, 10);
+  deck = [...allQs];
   renderCard();
 }
 
@@ -213,37 +219,37 @@ function renderCard() {
   const stack = document.getElementById('card-stack');
   stack.innerHTML = '';
   document.getElementById('ctrl-hud').style.display = 'none';
-  
+
   if (currentIdx >= deck.length) {
     endGame();
     return;
   }
-  
+
   updateHud();
   isFlipped = false;
   const q = deck[currentIdx];
-  
+
   const el = document.createElement('div');
   el.className = 'flashcard';
-  
+
   let backHtml = '';
   ['A','B','C','D'].forEach(k => {
     if(q.choices[k]) {
       const isAns = q.correctAnswer === k;
-      backHtml += `<div class="fc-ans-item ${isAns ? 'fc-ans-correct' : ''}">${q.choices[k]}</div>`;
+      backHtml += `<div class="fc-ans-item ${isAns ? 'fc-ans-correct' : ''}">${UnitSchool.escapeHtml(q.choices[k])}</div>`;
     }
   });
 
   el.innerHTML = `
-    <div class="fc-category">${q.category || 'ทั่วไป'}</div>
-    <div class="fc-front">${q.questionText}</div>
+    <div class="fc-category">${UnitSchool.escapeHtml(q.category || 'ทั่วไป')}</div>
+    <div class="fc-front">${UnitSchool.escapeHtml(q.questionText)}</div>
     <div class="fc-back">
       <div style="font-size:13px; color:var(--muted); text-transform:uppercase; font-weight:800;">เฉลย</div>
       ${backHtml}
     </div>
     <div class="fc-hint">แตะเพื่อดูเฉลย</div>
   `;
-  
+
   // Events สำหรับพลิกไพ่ และ ลาก (Drag)
   el.addEventListener('mousedown', dragStart);
   el.addEventListener('touchstart', dragStart, {passive:false});
@@ -276,34 +282,35 @@ function dragMove(e) {
   e.preventDefault();
   currentX = (e.type.includes('mouse') ? e.clientX : e.touches[0].clientX) - startX;
   currentY = (e.type.includes('mouse') ? e.clientY : e.touches[0].clientY) - startY;
-  
+
   const rotate = currentX * 0.1;
   currentCardEl.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotate}deg)`;
-  
+
   // สี Feedback ซ้าย/ขวา
   if (currentX > 50) currentCardEl.style.boxShadow = '20px 0 30px rgba(0,230,118,0.3)';
   else if (currentX < -50) currentCardEl.style.boxShadow = '-20px 0 30px rgba(255,61,0,0.3)';
   else currentCardEl.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
 }
 
-function dragEnd(e) {
+async function dragEnd(e) {
   if (!isDragging || !currentCardEl) return;
   isDragging = false;
-  
+
   // ถ้ายังไม่พลิก ให้ถือว่าเป็นการ Tap (คลิก) เพื่อพลิกดูเฉลย
   if (!isFlipped && Math.abs(currentX) < 10 && Math.abs(currentY) < 10) {
+    if(secureBusy)return;secureBusy=true;try{const r=await secureHint('reveal');deck[currentIdx].correctAnswer=r.answer;currentCardEl.querySelectorAll('.fc-ans-item').forEach((el,i)=>{const k=Object.keys(deck[currentIdx].choices).filter(k=>deck[currentIdx].choices[k])[i];el.classList.toggle('fc-ans-correct',k===r.answer);});}catch(e){secureError(e);return;}secureBusy=false;
     isFlipped = true;
     currentCardEl.classList.add('flipped');
     document.getElementById('ctrl-hud').style.display = 'flex'; // แสดงปุ่มให้กดง่ายๆ ด้วย
     return;
   }
-  
+
   if (!isFlipped) return;
 
   currentCardEl.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
-  
-  if (currentX > 100) { handleSwipe('right'); } 
-  else if (currentX < -100) { handleSwipe('left'); } 
+
+  if (currentX > 100) { handleSwipe('right'); }
+  else if (currentX < -100) { handleSwipe('left'); }
   else {
     // กลับมาจุดเดิม
     currentCardEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
@@ -312,23 +319,23 @@ function dragEnd(e) {
   currentX = 0; currentY = 0;
 }
 
-function handleSwipe(dir) {
-  if(!currentCardEl) return;
-  
+async function handleSwipe(dir) {
+  if(!currentCardEl||!isFlipped||secureBusy)return;secureBusy=true;try{await secureHint('review');}catch(e){secureError(e);return;}secureBusy=false;
+
   const offX = dir === 'right' ? window.innerWidth : -window.innerWidth;
   const rot  = dir === 'right' ? 30 : -30;
-  
+
   currentCardEl.style.transition = 'transform 0.4s ease-out, opacity 0.4s ease-out';
   currentCardEl.style.transform = `translate(${offX}px, 100px) rotate(${rot}deg)`;
   currentCardEl.style.opacity = '0';
-  
+
   if (dir === 'right') {
     combo++;
-    score += (10 + (combo * 2)); // โบนัส Combo
+    score = secureRound.reviewed; // fixed review credit // โบนัส Combo
   } else {
-    combo = 0;
+    combo = 0; score = secureRound.reviewed;
   }
-  
+
   currentCardEl = null;
   setTimeout(() => {
     currentIdx++;
@@ -340,12 +347,12 @@ function endGame() {
   document.getElementById('game-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.remove('hidden');
   document.getElementById('end-score').textContent = score;
-  
+
   // [FIX] ส่งผลทุกครั้งที่ทบทวนจบรอบ ไม่ใช่เฉพาะตอนมีแต้ม — เพราะระบบให้เหรียญตาม
   // "จำนวนการ์ดที่ทบทวน" ไม่ใช่แต้มที่ผู้เล่นเคลมเอง คนที่ปัดซ้ายหมด (จำไม่ได้จริงๆ)
   // ก็ควรได้เหรียญและนับภารกิจประจำวันเหมือนกัน
   if (deck.length > 0) {
-    callAPI('POST', { action: 'submit_flashcard_score', userId: userId, score: score, reviewed: deck.length });
+    securePay().catch(secureError);
   }
 }
 
@@ -377,7 +384,7 @@ async function loadLeaderboardData() {
 
     const list = document.getElementById('lb-list');
     list.innerHTML = '';
-    
+
     if (res.leaderboard.length === 0) {
       list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--muted); font-size:13px;">ยังไม่มีข้อมูลการทบทวน</div>';
     } else {
@@ -386,16 +393,16 @@ async function loadLeaderboardData() {
         const isMe = e.userId === userId ? 'color:var(--primary); font-weight:800;' : '';
         // หากผู้ใช้มีภาพโปรไฟล์ จะแสดงรูปด้วย
         const pic = e.pictureUrl ? e.pictureUrl : 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
-        
+
         list.innerHTML += `
           <div class="lb-item">
             <div style="font-size:16px; font-weight:800; width:30px; color:var(--muted);">${medal}</div>
-            <img src="${pic}" class="lb-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
+            <img src="${UnitSchool.escapeHtml(UnitSchool.safeUrl(pic))}" class="lb-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
             <div style="flex:1; ${isMe}">
-              <div>${e.fullName}</div>
-              <div style="font-size:11px; color:#888;">${e.rank} ${e.position}</div>
+              <div>${UnitSchool.escapeHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:#888;">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
             </div>
-            <div style="font-size:18px; font-weight:800; color:var(--success); font-family:monospace;">${e.score}</div>
+            <div style="font-size:18px; font-weight:800; color:var(--success); font-family:monospace;">${UnitSchool.escapeHtml(e.score)}</div>
           </div>
         `;
       });
@@ -408,27 +415,9 @@ async function loadLeaderboardData() {
 }
 
 // === API Helper ===
-async function callAPI(method, params, timeoutMs=20000) {
-  const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') {
-      url += '?' + new URLSearchParams(params).toString();
-      opts.method = 'GET';
-    } else {
-      opts.method  = 'POST';
-      opts.headers = { 'Content-Type':'text/plain' };
-      opts.body    = JSON.stringify(params);
-    }
-    const resp = await fetch(url, opts);
-    clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return await resp.json();
-  } catch(e) {
-    clearTimeout(tid);
-    throw e;
-  }
+async function callAPI(method,params,timeoutMs=30000) {
+ const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
+ if(r.status==='error') throw new Error(r.message);return r;
 }
 
 init();
