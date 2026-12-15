@@ -178,7 +178,7 @@ select.form-control { cursor: pointer; }
       <h3 style="font-size:16px;">บัญชีรายชื่อกำลังพล</h3>
       <input type="text" id="search-member" class="form-control" style="width: 150px; margin:0; padding:6px 12px;" placeholder="ค้นหาชื่อ..." onkeyup="renderMembers()">
     </div>
-    <div id="list-members" class="flex flex-col gap-2"></div>
+    <label for="unit-filter">กรองหน่วย</label><select id="unit-filter" class="form-control" onchange="renderMembers()"></select><div id="unit-report"></div><div id="list-members" class="flex flex-col gap-2"></div>
   </div>
 
   <!-- TAB: Questions -->
@@ -226,9 +226,7 @@ select.form-control { cursor: pointer; }
   <div class="tab-content" id="tab-settings">
     <div class="list-card">
       <div class="list-title mb-2">ตั้งค่าระบบทั่วไป</div>
-      <label class="stat-label">เวลาทำแบบทดสอบมาตรฐาน (นาที)</label>
-      <input type="number" id="inp-exam-time" class="form-control" value="20">
-      <button class="btn btn-primary" onclick="saveSettings()">💾 บันทึกการตั้งค่า</button>
+      <div id="settings-fields"></div><p>ใช้คะแนนสูงสุดของแต่ละวิชาเสมอ เหรียญได้รับเฉพาะส่วนคะแนนที่เพิ่มขึ้น การสอบซ้ำที่คะแนนเท่าเดิมหรือลดลงไม่ได้เหรียญเพิ่ม</p><button class="btn btn-primary" onclick="saveSettings()">💾 บันทึกการตั้งค่า</button>
     </div>
     <div class="list-card mt-4" style="border-color: rgba(255,82,82,0.3);">
       <div class="list-title" style="color: var(--red);">คำสั่งขั้นเด็ดขาด (Danger Zone)</div>
@@ -333,6 +331,7 @@ select.form-control { cursor: pointer; }
   </div>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 // ==============================================
 // CONFIGURATION
@@ -345,15 +344,15 @@ let appData = {};
 let activeQuestionSubject = 'ALL'; 
 
 // Memory maps to prevent string escaping issues in HTML
-window.qMap = {};
-window.libMap = {};
-window.rewardMap = {};
+window.qMap = Object.create(null);
+window.libMap = Object.create(null);
+window.rewardMap = Object.create(null);
 
 // Alert & Confirm Functions
 function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('ca-btn-group').innerHTML = `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">รับทราบ</button>`;
   document.getElementById('custom-alert').classList.add('active');
 }
@@ -363,7 +362,7 @@ let confirmCallback = null;
 function customConfirm(msg, callback, title="ยืนยันคำสั่ง", icon="❓", btnClass="ca-btn-confirm") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('ca-btn-group').innerHTML = `
     <button class="ca-btn ca-btn-cancel" onclick="closeCustomAlert()">ยกเลิก</button>
     <button class="ca-btn ${btnClass}" id="btn-ca-ok">ยืนยัน</button>
@@ -397,8 +396,9 @@ async function doLogin() {
 
   try {
     const res = await callAPI('POST', { action: 'admin_login', userId: 'ADMIN', secret: pin });
-    if (res.status === 'ok') {
-      adminSecret = pin;
+    if (res.token) {
+      adminSecret = res.token;
+      document.getElementById('inp-pin').value = '';
       await loadData();
       document.getElementById('ov-load').classList.add('hidden');
       document.getElementById('app').classList.remove('hidden');
@@ -413,7 +413,7 @@ async function doLogin() {
 async function loadData() {
   document.getElementById('ov-load').classList.remove('hidden');
   try {
-    const res = await callAPI('GET', { action: 'admin_data', secret: adminSecret });
+    const res = await callAPI('POST', { action: 'admin_data', adminToken: adminSecret });
     if(res.status === 'ok') {
       appData = res;
       renderAll();
@@ -435,7 +435,7 @@ function renderAll() {
   renderQuestions();
   renderLibrary();
   renderStore();
-  if (appData.settings) { document.getElementById('inp-exam-time').value = appData.settings.examTimeMinutes; }
+  renderSettings(appData.settings || {});
 }
 
 function renderDashboard() {
@@ -447,37 +447,30 @@ function renderDashboard() {
 }
 
 function renderMembers() {
-  const q = document.getElementById('search-member').value.toLowerCase();
-  const list = document.getElementById('list-members'); list.innerHTML = '';
-  let members = appData.members || [];
-  if (q) members = members.filter(m => m.fullName.toLowerCase().includes(q) || m.rank.toLowerCase().includes(q) || (m.nickname||'').toLowerCase().includes(q));
-
-  if (members.length === 0) return list.innerHTML = '<div class="text-center text-muted">ไม่พบประวัติกำลังพล</div>';
-
-  members.forEach(m => {
-    const scoreObj = (appData.scores||[]).find(s => s.userId === m.userId);
-    let sText = scoreObj ? `<span style="color:var(--green)">${scoreObj.percentage}%</span>` : `<span style="color:var(--muted)">ยังไม่ผ่านการทดสอบ</span>`;
-    let nickText = m.nickname ? ` (${m.nickname})` : '';
-    
-    list.innerHTML += `
-      <div class="list-card">
-        <div class="list-header">
-          <div>
-            <div class="list-title">${m.fullName}${nickText}</div>
-            <div class="list-sub">ยศ: ${m.rank} | สังกัด: ${m.position}</div>
-            <div class="list-sub mt-2">ผลประเมิน: ${sText}</div>
-          </div>
-          <button class="btn btn-danger btn-sm" onclick="resetUserExam('${m.userId}', '${m.fullName}')">ล้างประวัติ</button>
-        </div>
-      </div>
-    `;
-  });
+ const select=document.getElementById('unit-filter'), selected=select.value;
+ const members=appData.members||[], scores=appData.scores||[];
+ const units=[...new Set([...(appData.settings?.unitOptions||[]),...members.map(m=>m.unit||'ไม่ระบุหน่วย')])];
+ select.replaceChildren(new Option('ทุกหน่วย',''),...units.map(u=>new Option(u,u))); select.value=selected;
+ const list=document.getElementById('list-members'); list.replaceChildren();
+ const q=document.getElementById('search-member').value.toLowerCase();
+ const pct=x=>Number.isFinite(Number(x.percentage))?Number(x.percentage):null;
+ const bestFor=m=>{const best=new Map();scores.filter(x=>x.userId===m.userId).forEach(x=>{const sub=x.subject||x.category||x.course||'ทั่วไป',v=pct(x);if(v!==null)best.set(sub,Math.max(best.get(sub)??0,v));});return best;};
+ const report=document.getElementById('unit-report');report.replaceChildren();
+ units.filter(u=>!select.value||u===select.value).forEach(u=>{const ms=members.filter(m=>(m.unit||'ไม่ระบุหน่วย')===u),values=ms.flatMap(m=>[...bestFor(m).values()]);const row=document.createElement('p');row.textContent=u+': '+ms.length+' นาย | มีผลสอบ '+ms.filter(m=>bestFor(m).size).length+' นาย | เฉลี่ยคะแนนสูงสุดรายวิชา '+(values.length?(values.reduce((a,b)=>a+b,0)/values.length).toFixed(1)+'%':'ไม่มีข้อมูล');report.append(row);});
+ members.filter(m=>(!select.value||(m.unit||'ไม่ระบุหน่วย')===select.value)&&[m.fullName,m.rank,m.nickname].some(v=>String(v||'').toLowerCase().includes(q))).forEach(m=>{
+ const card=document.createElement('div');card.className='list-card';
+ const best=bestFor(m),subjects=[...new Set([...(appData.settings?.courseOptions||[]),...(Array.isArray(m.courses)?m.courses:[]),...best.keys()])];
+ const title=document.createElement('strong');title.textContent=[m.rank,m.fullName,m.nickname,m.unit,m.position].filter(Boolean).join(' | ');card.append(title);
+ subjects.forEach(sub=>{const row=document.createElement('div');row.textContent=sub+': '+(best.has(sub)?best.get(sub)+'%':'ยังไม่มีผลสอบ');card.append(row);});
+ const btn=document.createElement('button');btn.className='btn btn-danger btn-sm';btn.textContent='ล้างประวัติ';btn.onclick=()=>resetUserExam(m.userId,m.fullName);card.append(btn);list.append(card);
+ });
+ if(!list.children.length)list.textContent='ไม่พบกำลังพล';
 }
 
 function renderQuestions() {
   const list = document.getElementById('list-questions'); const subTabs = document.getElementById('q-sub-tabs'); const subjCtrl = document.getElementById('q-subject-control');
   list.innerHTML = ''; subTabs.innerHTML = ''; subjCtrl.innerHTML = '';
-  window.qMap = {}; // Reset Map
+  window.qMap = Object.create(null); // Reset Map
 
   const qs = appData.questions || [];
 
@@ -489,7 +482,7 @@ function renderQuestions() {
   let tabsHtml = `<div class="sub-tab ${activeQuestionSubject === 'ALL' ? 'active' : ''}" onclick="setQuestionFilter('ALL')">ทั้งหมด (${qs.length})</div>`;
   categories.forEach(cat => {
     const count = qs.filter(q => (q.category||'ทั่วไป') === cat).length;
-    tabsHtml += `<div class="sub-tab ${activeQuestionSubject === cat ? 'active' : ''}" onclick="setQuestionFilter('${cat}')">${cat} (${count})</div>`;
+    tabsHtml += `<div class="sub-tab ${activeQuestionSubject === cat ? 'active' : ''}" onclick="setQuestionFilter(${jsArg(cat)})">${esc(cat)} (${count})</div>`;
   });
   subTabs.innerHTML = tabsHtml;
 
@@ -500,8 +493,8 @@ function renderQuestions() {
      const isActive = qInCat.some(q => q.active === 'YES');
      subjCtrl.innerHTML = `
        <div class="flex justify-between items-center">
-         <div style="font-size:13px; font-weight:700; color:var(--text);">สถานะหลักสูตร: <span style="color:var(--secondary)">${activeQuestionSubject}</span></div>
-         <button class="btn ${isActive ? 'btn-success' : 'btn-danger'} btn-sm" onclick="toggleSubject('${activeQuestionSubject}', '${isActive ? 'NO' : 'YES'}')">
+         <div style="font-size:13px; font-weight:700; color:var(--text);">สถานะหลักสูตร: <span style="color:var(--secondary)">${esc(activeQuestionSubject)}</span></div>
+         <button class="btn ${isActive ? 'btn-success' : 'btn-danger'} btn-sm" onclick="toggleSubject(${jsArg(activeQuestionSubject)}, '${isActive ? 'NO' : 'YES'}')">
            ${isActive ? '🟢 เปิดให้ทดสอบ' : '🔴 ปิดปรับปรุง'}
          </button>
        </div>
@@ -516,13 +509,13 @@ function renderQuestions() {
       <div class="list-card">
         <div class="list-header">
           <div>
-            <div class="badge mb-2">${q.category}</div>
-            <div class="list-title">${q.questionText}</div>
-            <div class="list-sub mt-2" style="color:var(--green)">✅ เฉลย ${q.correctAnswer}: ${q['choice' + q.correctAnswer] || '-'}</div>
+            <div class="badge mb-2">${esc(q.category)}</div>
+            <div class="list-title">${esc(q.questionText)}</div>
+            <div class="list-sub mt-2" style="color:var(--green)">✅ เฉลย ${esc(q.correctAnswer)}: ${esc(q['choice' + q.correctAnswer] ?? q[q.correctAnswer?.toLowerCase()] ?? '-')}</div>
           </div>
           <div class="flex flex-col gap-2">
-            <button class="btn btn-secondary btn-sm" onclick="editQuestion('${q.questionId}')">แก้ไข</button>
-            <button class="btn btn-danger btn-sm" onclick="delQuestion('${q.questionId}')">ลบ</button>
+            <button class="btn btn-secondary btn-sm" onclick="editQuestion(${jsArg(q.questionId)})">แก้ไข</button>
+            <button class="btn btn-danger btn-sm" onclick="delQuestion(${jsArg(q.questionId)})">ลบ</button>
           </div>
         </div>
       </div>
@@ -534,7 +527,7 @@ window.setQuestionFilter = function(cat) { activeQuestionSubject = cat; renderQu
 
 function renderLibrary() {
   const list = document.getElementById('list-library'); list.innerHTML = '';
-  window.libMap = {}; // Reset Map
+  window.libMap = Object.create(null); // Reset Map
 
   const libs = appData.library || [];
   if (libs.length === 0) return list.innerHTML = '<div class="text-center text-muted">ยังไม่มีเอกสาร/สื่อ</div>';
@@ -545,13 +538,13 @@ function renderLibrary() {
       <div class="list-card">
         <div class="list-header">
           <div>
-            <div class="badge mb-2">${l.type} | ${l.category}</div>
-            <div class="list-title">${l.title}</div>
-            <div class="list-sub mt-2" style="word-break: break-all;">🔗 ${l.url}</div>
+            <div class="badge mb-2">${esc(l.type)} | ${esc(l.category)}</div>
+            <div class="list-title">${esc(l.title)}</div>
+            <div class="list-sub mt-2" style="word-break: break-all;">🔗 ${esc(l.url)}</div>
           </div>
           <div class="flex flex-col gap-2">
-            <button class="btn btn-secondary btn-sm" onclick="editLibrary('${l.id}')">แก้ไข</button>
-            <button class="btn btn-danger btn-sm" onclick="delLibrary('${l.id}')">ลบ</button>
+            <button class="btn btn-secondary btn-sm" onclick="editLibrary(${jsArg(l.id)})">แก้ไข</button>
+            <button class="btn btn-danger btn-sm" onclick="delLibrary(${jsArg(l.id)})">ลบ</button>
           </div>
         </div>
       </div>
@@ -562,7 +555,7 @@ function renderLibrary() {
 function renderStore() {
   const rList = document.getElementById('list-rewards'); const dList = document.getElementById('list-redemptions');
   rList.innerHTML = ''; dList.innerHTML = '';
-  window.rewardMap = {}; // Reset Map
+  window.rewardMap = Object.create(null); // Reset Map
 
   const rewards = appData.rewards || [];
   if(rewards.length === 0) rList.innerHTML = '<div class="text-muted">ยังไม่มีสินค้า PX</div>';
@@ -570,14 +563,14 @@ function renderStore() {
     window.rewardMap[r.id] = r; // Save to Memory
     rList.innerHTML += `
       <div class="list-card flex" style="flex-direction:row; align-items:center;">
-        <img src="${r.image || r.imageUrl}" style="width:50px;height:50px;object-fit:cover;border-radius:8px;background:#fff;" onerror="this.src='https://cdn-icons-png.flaticon.com/512/10398/10398492.png'">
+        <img src="${esc(safeURL(r.image || r.imageUrl))}" style="width:50px;height:50px;object-fit:cover;border-radius:8px;background:#fff;" onerror="this.src='https://cdn-icons-png.flaticon.com/512/10398/10398492.png'">
         <div style="flex:1;">
-          <div class="list-title">${r.name}</div>
-          <div class="list-sub">ราคา: ${r.price} | คงคลัง: <span style="color:var(--secondary);font-weight:700;">${r.stock}</span></div>
+          <div class="list-title">${esc(r.name)}</div>
+          <div class="list-sub">ราคา: ${esc(r.price)} | คงคลัง: <span style="color:var(--secondary);font-weight:700;">${esc(r.stock)}</span></div>
         </div>
         <div class="flex flex-col gap-2">
-          <button class="btn btn-secondary btn-sm" onclick="editReward('${r.id}')">แก้ไข</button>
-          <button class="btn btn-danger btn-sm" onclick="delReward('${r.id}')">ลบ</button>
+          <button class="btn btn-secondary btn-sm" onclick="editReward(${jsArg(r.id)})">แก้ไข</button>
+          <button class="btn btn-danger btn-sm" onclick="delReward(${jsArg(r.id)})">ลบ</button>
         </div>
       </div>
     `;
@@ -590,13 +583,13 @@ function renderStore() {
       <div class="list-card">
         <div class="list-header">
           <div>
-            <div class="list-title">${r.userName}</div>
-            <div class="list-sub">ขอเบิก: <b style="color:var(--secondary)">${r.rewardName}</b> (${r.price} PX)</div>
-            <div class="list-sub mt-2 text-muted">เวลา: ${r.timestamp}</div>
+            <div class="list-title">${esc(r.userName)}</div>
+            <div class="list-sub">ขอเบิก: <b style="color:var(--secondary)">${esc(r.rewardName)}</b> (${esc(r.price)} PX)</div>
+            <div class="list-sub mt-2 text-muted">เวลา: ${esc(r.timestamp)}</div>
           </div>
           <div class="flex flex-col gap-2">
-            <button class="btn btn-success btn-sm" onclick="updateRedeem('${r.id}', 'APPROVED')">✅ อนุมัติ</button>
-            <button class="btn btn-danger btn-sm" onclick="updateRedeem('${r.id}', 'REJECTED')">❌ ปฏิเสธ</button>
+            <button class="btn btn-success btn-sm" onclick="updateRedeem(${jsArg(r.id)}, 'APPROVED')">✅ อนุมัติ</button>
+            <button class="btn btn-danger btn-sm" onclick="updateRedeem(${jsArg(r.id)}, 'REJECTED')">❌ ปฏิเสธ</button>
           </div>
         </div>
       </div>
@@ -622,23 +615,23 @@ function editQuestion(qId) {
   const q = window.qMap[qId]; if(!q) return;
   document.getElementById('mq-title').textContent = 'แก้ไขแบบทดสอบ'; document.getElementById('mq-id').value = q.questionId;
   document.getElementById('mq-cat').value = q.category; document.getElementById('mq-text').value = q.questionText;
-  document.getElementById('mq-a').value = q.choiceA; document.getElementById('mq-b').value = q.choiceB;
-  document.getElementById('mq-c').value = q.choiceC; document.getElementById('mq-d').value = q.choiceD; document.getElementById('mq-ans').value = q.correctAnswer;
+  document.getElementById('mq-a').value = (q.choiceA ?? q.a ?? ''); document.getElementById('mq-b').value = (q.choiceB ?? q.b ?? '');
+  document.getElementById('mq-c').value = (q.choiceC ?? q.c ?? ''); document.getElementById('mq-d').value = (q.choiceD ?? q.d ?? ''); document.getElementById('mq-ans').value = q.correctAnswer;
   openModal('modal-q');
 }
 async function saveQuestion() {
   const id = document.getElementById('mq-id').value; const cat = document.getElementById('mq-cat').value;
-  const payload = { action: 'save_question', secret: adminSecret, questionId: id, category: cat, questionText: document.getElementById('mq-text').value, choiceA: document.getElementById('mq-a').value, choiceB: document.getElementById('mq-b').value, choiceC: document.getElementById('mq-c').value, choiceD: document.getElementById('mq-d').value, correctAnswer: document.getElementById('mq-ans').value };
+  const payload = { action: 'save_question', adminToken: adminSecret, questionId: id, category: cat, questionText: document.getElementById('mq-text').value, choiceA: document.getElementById('mq-a').value, choiceB: document.getElementById('mq-b').value, choiceC: document.getElementById('mq-c').value, choiceD: document.getElementById('mq-d').value, correctAnswer: document.getElementById('mq-ans').value };
   try { await callAPI('POST', payload); closeAllModal(); if (cat) activeQuestionSubject = cat; await loadData(); customAlert('บันทึกข้อมูลเรียบร้อย', 'สำเร็จ', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
 }
 function delQuestion(id) {
   customConfirm('ยืนยันลบแบบทดสอบข้อนี้ออกจากคลัง?', async () => {
-    try { await callAPI('POST', {action:'delete_question', secret:adminSecret, questionId:id}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'delete_question', adminToken: adminSecret, questionId:id}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'ยืนยันการลบ', '🗑️', 'ca-btn-danger');
 }
 function toggleSubject(sub, status) {
   customConfirm(`ยืนยันคำสั่ง <b>${status==='YES'?'เปิด':'ปิด'}</b> หลักสูตร ${sub} ใช่หรือไม่?`, async () => {
-    try { await callAPI('POST', {action:'toggle_subject_active', secret:adminSecret, subject:sub, activeStatus:status}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'toggle_subject_active', adminToken: adminSecret, subject:sub, activeStatus:status}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'จัดการหลักสูตร');
 }
 async function submitImport() {
@@ -647,7 +640,7 @@ async function submitImport() {
   for(let l of lines) { const cols = l.split('\t'); if(cols.length >= 6) { qs.push({ q:cols[0], a:cols[1], b:cols[2], c:cols[3], d:cols[4], ans:cols[5], cat:cols[6]||'ทั่วไป' }); } }
   if(qs.length === 0) return customAlert('รูปแบบข้อมูลไม่ถูกต้อง กรุณาตรวจสอบการคัดลอกจาก Excel', 'แจ้งเตือน', '⚠️');
   try {
-    await callAPI('POST', {action:'import_questions', secret:adminSecret, questions:qs});
+    await callAPI('POST', {action:'import_questions', adminToken: adminSecret, questions:qs});
     closeAllModal(); document.getElementById('inp-import-data').value = ''; activeQuestionSubject = 'ALL'; await loadData(); 
     customAlert(`นำเข้าสำเร็จ ${qs.length} ข้อ`, 'ภารกิจสำเร็จ', '✅');
   } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
@@ -663,12 +656,12 @@ function editLibrary(lId) {
   document.getElementById('ml-cat').value = l.category; document.getElementById('ml-type').value = l.type; document.getElementById('ml-url').value = l.url; openModal('modal-lib');
 }
 async function saveLibrary() {
-  const payload = { action: 'save_library', secret: adminSecret, id: document.getElementById('ml-id').value, title: document.getElementById('ml-name').value, category: document.getElementById('ml-cat').value, type: document.getElementById('ml-type').value, url: document.getElementById('ml-url').value };
+  const payload = { action: 'save_library', adminToken: adminSecret, id: document.getElementById('ml-id').value, title: document.getElementById('ml-name').value, category: document.getElementById('ml-cat').value, type: document.getElementById('ml-type').value, url: document.getElementById('ml-url').value };
   try { await callAPI('POST', payload); closeAllModal(); await loadData(); customAlert('บันทึกสำเร็จ', 'สำเร็จ', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
 }
 function delLibrary(id) {
   customConfirm('ยืนยันลบเอกสาร/สื่อการสอนนี้ออกจากคลัง?', async () => {
-    try { await callAPI('POST', {action:'delete_library', secret:adminSecret, id}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'delete_library', adminToken: adminSecret, id}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'ยืนยันการลบ', '🗑️', 'ca-btn-danger');
 }
 
@@ -680,44 +673,79 @@ function editReward(rId) {
   document.getElementById('mr-title').textContent = 'แก้ไขสินค้า PX'; document.getElementById('mr-id').value = r.id; document.getElementById('mr-name').value = r.name; document.getElementById('mr-desc').value = r.desc; document.getElementById('mr-price').value = r.price; document.getElementById('mr-stock').value = r.stock; document.getElementById('mr-img').value = (r.image || r.imageUrl || ''); openModal('modal-rew');
 }
 async function saveReward() {
-  const payload = { action: 'save_reward', secret: adminSecret, id: document.getElementById('mr-id').value, name: document.getElementById('mr-name').value, desc: document.getElementById('mr-desc').value, price: Number(document.getElementById('mr-price').value), stock: Number(document.getElementById('mr-stock').value), image: document.getElementById('mr-img').value };
+  const payload = { action: 'save_reward', adminToken: adminSecret, id: document.getElementById('mr-id').value, name: document.getElementById('mr-name').value, desc: document.getElementById('mr-desc').value, price: Number(document.getElementById('mr-price').value), stock: Number(document.getElementById('mr-stock').value), image: document.getElementById('mr-img').value };
   try { await callAPI('POST', payload); closeAllModal(); await loadData(); customAlert('บันทึกสำเร็จ', 'ภารกิจสำเร็จ', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
 }
 function delReward(id) {
   customConfirm('ยืนยันลบสินค้านี้ออกจาก PX?', async () => {
-    try { await callAPI('POST', {action:'delete_reward', secret:adminSecret, id}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'delete_reward', adminToken: adminSecret, id}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'ยืนยันการลบ', '🗑️', 'ca-btn-danger');
 }
 function updateRedeem(id, status) {
   customConfirm(`ต้องการ <b>${status==='APPROVED'?'อนุมัติ':'ปฏิเสธ'}</b> คำขอเบิกสวัสดิการนี้ใช่หรือไม่?`, async () => {
-    try { await callAPI('POST', {action:'update_redemption', secret:adminSecret, id, status}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'update_redemption', adminToken: adminSecret, id, status}); await loadData(); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'คำสั่งเบิกสวัสดิการ');
 }
 
 async function saveSettings() {
-  const t = document.getElementById('inp-exam-time').value;
-  try { await callAPI('POST', {action:'save_settings', secret:adminSecret, examTimeMinutes:Number(t)}); customAlert('บันทึกเวลาทำแบบทดสอบเรียบร้อย', 'สำเร็จ', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+ try {
+ const settings = {...appData.settings};
+ for(const [key,type] of Object.entries(settingTypes)) {
+ const el=document.getElementById('setting-'+key);
+ settings[key]=type==='boolean'?el.checked:type==='array'?el.value.split('\n').map(x=>x.trim()).filter(Boolean):type==='number'?Number(el.value):el.value;
+ if(type==='number' && (!Number.isFinite(settings[key]) || el.value.trim()==='' || settings[key] < (key==='examTimeMinutes'?1:0) || (key==='examPassPercent' && settings[key]>100))) throw new Error('ค่าตัวเลขไม่ถูกต้อง: '+key);
+ }
+ if(!['self','public'].includes(settings.rankDisplayMode)) throw new Error('rankDisplayMode ต้องเป็น self/public');
+ for(const k of ['colorPrimary','colorSecondary']) if(!/^#[0-9a-f]{6}$/i.test(settings[k])) throw new Error('สีต้องเป็น #RRGGBB');
+ if(settings.logoUrl && !safeURL(settings.logoUrl)) throw new Error('URL โลโก้ไม่ถูกต้อง');
+ settings.menuFlags={...settings.menuFlags}; menuKeys.forEach(k=>settings.menuFlags[k]=document.getElementById('menu-'+k).checked);
+ const result=await callAPI('POST',{...settings,action:'save_settings',adminToken:adminSecret});
+ if(result?.status!=='ok') throw new Error(result?.message || 'บันทึกการตั้งค่าไม่สำเร็จ');
+ appData.settings=settings; renderSettings(settings); customAlert('บันทึกการตั้งค่าแล้ว');
+ } catch(e) {customAlert(e.message);}
 }
 function resetUserExam(uid, name) {
   customConfirm(`ยืนยันการ <b>ล้างประวัติผลประเมิน</b> ของ ${name} ?<br><span style="font-size:12px; color:var(--muted)">เพื่อให้กลับไปทำแบบทดสอบใหม่ได้</span>`, async () => {
-    try { await callAPI('POST', {action:'reset_exam', secret:adminSecret, userId:uid}); await loadData(); customAlert('ล้างผลการทดสอบสำเร็จ', 'สำเร็จ', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'reset_exam', adminToken: adminSecret, userId:uid}); await loadData(); customAlert('ล้างผลการทดสอบสำเร็จ', 'สำเร็จ', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'รีเซ็ตข้อมูล', '🔄');
 }
 function resetAllExams() {
   customConfirm(`<span style="color:var(--red);">⚠️ คำเตือน! (Danger Zone)</span><br>ระบบจะล้างประวัติการทดสอบของกำลังพลทุกคน<br>ยืนยันคำสั่งขั้นเด็ดขาดหรือไม่?`, async () => {
-    try { await callAPI('POST', {action:'reset_exam', secret:adminSecret}); await loadData(); customAlert('ล้างประวัติของกำลังพลทุกคนแล้ว', 'ดำเนินการเสร็จสิ้น', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
+    try { await callAPI('POST', {action:'reset_exam', adminToken: adminSecret}); await loadData(); customAlert('ล้างประวัติของกำลังพลทุกคนแล้ว', 'ดำเนินการเสร็จสิ้น', '✅'); } catch(e) { customAlert(e.message, 'ผิดพลาด', '❌'); }
   }, 'คำสั่งลบข้อมูล', '⚠️', 'ca-btn-danger');
 }
 
 async function callAPI(method, params, timeoutMs=30000) {
-  const ctrl = new AbortController(); const tid = setTimeout(()=>ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; }
-    else { opts.method = 'POST'; opts.headers = {'Content-Type':'text/plain'}; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts); clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
-  } catch(e) { clearTimeout(tid); throw e; }
+  return window.UnitSchool.request(GAS_URL, method, params, timeoutMs);
+}
+
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function jsArg(v){return esc(JSON.stringify(String(v??'')).replace(/</g,'\\u003c'));}
+function safeURL(v){try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)?u.href:'';}catch{return '';}}
+const menuKeys='register exam library game survival codebreaker flashcard duel store live liveHost quests admin rank'.split(' ');
+const settingTypes={};
+'appName orgName logoUrl colorPrimary colorSecondary termUser termLevel termPosition termCoin termCourse rankDisplayMode'.split(' ').forEach(k=>settingTypes[k]='text');
+'registrationOpen examRetake'.split(' ').forEach(k=>settingTypes[k]='boolean');
+'rankOptions unitOptions courseOptions'.split(' ').forEach(k=>settingTypes[k]='array');
+'examQuestionCount examTimeMinutes examPassPercent examPointsPerCorrect'.split(' ').forEach(k=>settingTypes[k]='number');
+function renderSettings(config){
+ const defaults={rankOptions:['พลเอก','พลโท','พลตรี','พันเอก','พันโท','พันตรี','ร้อยเอก','ร้อยโท','ร้อยตรี','จ่าสิบเอก','จ่าสิบโท','จ่าสิบตรี','สิบเอก','สิบโท','สิบตรี','พลทหาร'],unitOptions:[],courseOptions:[],examRetake:true,rankDisplayMode:'self'};
+ const root=document.getElementById('settings-fields');root.replaceChildren();
+ for(const [key,type] of Object.entries(settingTypes)){
+ const label=document.createElement('label');label.textContent=key;label.htmlFor='setting-'+key;
+ const input=document.createElement(type==='array'?'textarea':key==='rankDisplayMode'?'select':'input');input.id='setting-'+key;input.className='form-control';
+ if(key==='rankDisplayMode')input.append(new Option('เฉพาะตนเอง','self'),new Option('สาธารณะ','public'));
+ if(type!=='array'&&key!=='rankDisplayMode')input.type=type==='boolean'?'checkbox':type==='number'?'number':'text';
+ if(type==='number'){input.min=key==='examTimeMinutes'?'1':'0';if(key==='examPassPercent')input.max='100';}
+ if(key==='examQuestionCount')label.textContent+=' (0 = ทุกข้อ)';
+ const value=config[key]??defaults[key]??'';
+ if(type==='boolean')input.checked=value===true||value==='true';else input.value=type==='array'?(Array.isArray(value)?value:[]).join('\n'):value;
+ root.append(label,input);
+ }
+ const heading=document.createElement('h3');heading.textContent='เมนูที่เปิดใช้งาน';root.append(heading);
+ menuKeys.forEach(k=>{const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.id='menu-'+k;input.checked=config.menuFlags?.[k]!==false;label.append(input,document.createTextNode(' '+k+' '));root.append(label);});
+ document.querySelector('.app-title').textContent=config.appName||'Command Center';document.querySelector('.app-org').textContent=config.orgName||'ผู้ดูแลระบบ';
+ for(const [k,v] of [['colorPrimary','--primary'],['colorSecondary','--secondary']])if(/^#[0-9a-f]{6}$/i.test(config[k]||''))document.documentElement.style.setProperty(v,config[k]);
 }
 
 init();
