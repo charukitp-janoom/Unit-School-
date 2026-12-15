@@ -71,6 +71,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 @keyframes spin { to { transform: rotate(360deg); } }
 .hidden { display: none !important; opacity: 0; pointer-events: none; }
 </style>
+<script src="unit-school-client.js"></script>
 </head>
 <body>
 <div class="bg-grid"></div>
@@ -119,7 +120,7 @@ let userId = '';
 function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
 
@@ -132,7 +133,7 @@ async function init() {
     await loadQuests();
     
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${e.message}</p>`;
+    document.getElementById('ov-load').textContent = e.message;
   }
 }
 
@@ -152,45 +153,7 @@ async function loadQuests() {
   }
 }
 
-function renderQuests(quests) {
-  const list = document.getElementById('q-list');
-  list.innerHTML = '';
-  
-  if(quests.length === 0) {
-    list.innerHTML = '<div style="text-align:center; color:var(--muted); padding:20px;">ไม่มีคำสั่งในวันนี้</div>';
-    return;
-  }
-  
-  quests.forEach(q => {
-    const pct = Math.min(100, Math.max(0, (q.current / q.target) * 100));
-    let cardClass = 'quest-card';
-    let btnHtml = '';
-    
-    if (q.isClaimed) {
-      cardClass += ' claimed';
-      btnHtml = `<button class="btn btn-disabled">รับรางวัลแล้ว</button>`;
-    } else if (q.isCompleted) {
-      cardClass += ' completed';
-      btnHtml = `<button class="btn btn-claim" onclick="claimQuest('${q.id}')">🎁 รับรางวัล</button>`;
-    } else {
-      btnHtml = `<button class="btn btn-disabled">ยังไม่สำเร็จ</button>`;
-    }
-    
-    list.innerHTML += `
-      <div class="${cardClass}">
-        <div class="q-header">
-          <div class="q-title">${q.title}</div>
-          <div class="q-reward">+${q.reward} PX</div>
-        </div>
-        <div class="prog-wrap">
-          <div class="prog-bar"><div class="prog-fill" style="width: ${pct}%;"></div></div>
-          <div class="prog-text">${q.current}/${q.target}</div>
-        </div>
-        ${btnHtml}
-      </div>
-    `;
-  });
-}
+function renderQuests(quests) {const list=document.getElementById('q-list');list.replaceChildren();const el=UnitSchool.element;if(!quests.length)list.append(el('p','','ไม่มีคำสั่งในวันนี้'));quests.forEach(q=>{const card=el('div','quest-card'+(q.isClaimed?' claimed':q.isCompleted?' completed':'')),bar=el('div','prog-bar'),fill=el('div','prog-fill');const pct=Number(q.target)>0?Math.min(100,Math.max(0,Number(q.current)/Number(q.target)*100)):0;fill.style.width=(Number.isFinite(pct)?pct:0)+'%';bar.append(fill);const btn=el('button','btn btn-claim',q.isClaimed?'รับรางวัลแล้ว':q.isCompleted?'🎁 รับรางวัล':'ยังไม่สำเร็จ');btn.disabled=!!q.isClaimed||!q.isCompleted;btn.addEventListener('click',()=>claimQuest(q.id));card.append(el('div','q-title',q.title),el('div','q-reward','+'+q.reward),bar,el('div','prog-text',q.current+'/'+q.target),btn);list.append(card)});}
 
 async function claimQuest(questId) {
   document.getElementById('ov-load').classList.remove('hidden');
@@ -209,22 +172,7 @@ async function claimQuest(questId) {
   }
 }
 
-async function callAPI(method, params, timeoutMs=20000) {
-  const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts);
-    clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return await resp.json();
-  } catch(e) {
-    clearTimeout(tid);
-    throw e;
-  }
-}
+async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
 
 init();
 </script>

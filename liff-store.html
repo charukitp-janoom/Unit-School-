@@ -80,6 +80,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 .ca-btn-confirm { background: var(--primary); color: #fff; box-shadow: 0 4px 15px rgba(2, 136, 209, 0.3); }
 .ca-btn:active { transform: scale(0.96); }
 </style>
+<script src="unit-school-client.js"></script>
 </head>
 <body>
 
@@ -139,7 +140,7 @@ let isProcessing = false; // ป้องกันการกดเบิ้ล
 function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('ca-btn-group').innerHTML = `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">รับทราบ</button>`;
   document.getElementById('custom-alert').classList.add('active');
 }
@@ -147,7 +148,7 @@ function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
 function customConfirm(msg, onConfirm, title="ยืนยันคำสั่ง", icon="❓") {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   
   const group = document.getElementById('ca-btn-group');
   group.innerHTML = `
@@ -187,7 +188,7 @@ async function init() {
     await loadStoreData();
     
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${e.message}</p>`;
+    document.getElementById('ov-load').textContent = e.message;
   }
 }
 
@@ -211,83 +212,17 @@ async function loadStoreData() {
 }
 
 function renderStore(items) {
-  const list = document.getElementById('list-items');
-  list.innerHTML = '';
-  
-  if(items.length === 0) {
-    list.innerHTML = '<div style="text-align:center; color:var(--muted); padding:20px; border:1px dashed var(--border); border-radius:12px;">ร้านค้ายังไม่มีสินค้าในขณะนี้</div>';
-    return;
-  }
-  
-  items.forEach(r => {
-    const canAfford = currentBalance >= r.price;
-    const isOutOfStock = r.stock <= 0;
-    
-    let btnHtml = '';
-    if(isOutOfStock) {
-      btnHtml = `<button class="btn btn-disabled">สินค้าหมด (Out of Stock)</button>`;
-    } else if(!canAfford) {
-      btnHtml = `<button class="btn btn-disabled">เหรียญไม่เพียงพอ</button>`;
-    } else {
-      // ใช้ escape string ป้องกันบั๊ก XSS
-      const safeName = String(r.name).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
-      btnHtml = `<button class="btn btn-primary" onclick="reqRedeem('${r.id}', '${safeName}', ${r.price})">🛒 แลกรางวัล (${r.price} เหรียญ)</button>`;
-    }
-    
-    const stockClass = r.stock <= 5 ? 'low' : '';
-    const imgUrl = r.image || 'https://cdn-icons-png.flaticon.com/512/10398/10398492.png';
-    
-    list.innerHTML += `
-      <div class="item-card">
-        <div class="item-img-wrap">
-          <img src="${imgUrl}" class="item-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/10398/10398492.png'">
-          <div class="item-stock ${stockClass}">คงเหลือ: ${r.stock}</div>
-        </div>
-        <div class="item-info">
-          <div class="item-title">${r.name}</div>
-          <div class="item-desc">${r.desc}</div>
-          <div class="item-price">🪙 ${r.price}</div>
-          <div style="margin-top:8px;">${btnHtml}</div>
-        </div>
-      </div>
-    `;
-  });
+ const list=document.getElementById('list-items');list.replaceChildren();const el=UnitSchool.element;
+ if(!items.length)list.append(el('p','','ร้านค้ายังไม่มีสินค้าในขณะนี้'));
+ items.forEach(r=>{const card=el('div','item-card'),wrap=el('div','item-img-wrap'),img=el('img','item-img'),info=el('div','item-info');img.src=UnitSchool.safeUrl(r.image)||'https://cdn-icons-png.flaticon.com/512/10398/10398492.png';img.alt=String(r.name||'');wrap.append(img,el('div','item-stock','คงเหลือ: '+r.stock));info.append(el('div','item-title',r.name),el('div','item-desc',r.desc),el('div','item-price','🪙 '+r.price));const btn=el('button','btn btn-primary','แลกรางวัล');btn.disabled=Number(r.stock)<=0||currentBalance<Number(r.price);btn.addEventListener('click',()=>reqRedeem(r.id,r.name,Number(r.price)));info.append(btn);card.append(wrap,info);list.append(card)});
 }
 
-function renderHistory(history) {
-  const list = document.getElementById('list-history');
-  list.innerHTML = '';
-  
-  if(history.length === 0) {
-    list.innerHTML = '<div style="text-align:center; color:var(--muted); padding:20px; border:1px dashed var(--border); border-radius:12px;">ยังไม่มีประวัติการแลกรางวัล</div>';
-    return;
-  }
-  
-  history.forEach(h => {
-    let stClass = '', stText = '';
-    if(h.status === 'PENDING') { stClass = 'st-pending'; stText = 'รอผู้ดูแลอนุมัติ'; }
-    else if(h.status === 'APPROVED') { stClass = 'st-approved'; stText = 'อนุมัติเรียบร้อย'; }
-    else if(h.status === 'REJECTED') { stClass = 'st-rejected'; stText = 'ไม่อนุมัติ (คืนเหรียญ)'; }
-    
-    list.innerHTML += `
-      <div class="hist-card">
-        <div class="hist-header">
-          <div>
-            <div class="hist-title">${h.rewardName}</div>
-            <div class="hist-price">- ${h.price} เหรียญ</div>
-          </div>
-          <div class="status-badge ${stClass}">${stText}</div>
-        </div>
-        <div class="hist-time">วันที่ทำรายการ: ${h.timestamp}</div>
-      </div>
-    `;
-  });
-}
+function renderHistory(history) {const list=document.getElementById('list-history');list.replaceChildren();const el=UnitSchool.element;if(!history.length)list.append(el('p','','ยังไม่มีประวัติการแลกรางวัล'));history.forEach(h=>{const card=el('div','hist-card');card.append(el('div','hist-title',h.rewardName),el('div','hist-price','- '+h.price),el('div','status-badge',({PENDING:'รอผู้ดูแลอนุมัติ',APPROVED:'อนุมัติเรียบร้อย',REJECTED:'ไม่อนุมัติ (คืนเหรียญ)'})[h.status]||''),el('div','hist-time',h.timestamp));list.append(card)});}
 
 function reqRedeem(id, name, price) {
   if (isProcessing) return; // ป้องกันการกดเบิ้ล
   
-  customConfirm(`ยืนยันการแลก <b>"${name}"</b><br>ระบบจะหัก <b style="color:var(--secondary);">${price} เหรียญ</b> จากกระเป๋าของคุณ`, () => {
+  customConfirm(`ยืนยันการแลก "${name}" ระบบจะหัก ${price} เหรียญ จากกระเป๋าของคุณ`, () => {
     processRedeem(id);
   }, 'ยืนยันการแลกรางวัล', '🎁');
 }
@@ -302,6 +237,7 @@ async function processRedeem(rewardId) {
   try {
     const res = await callAPI('POST', { action: 'redeem_reward', userId: userId, rewardId: rewardId });
     if(res.status === 'ok') {
+      if(res.newBalance!=null){currentBalance=Number(res.newBalance);document.getElementById('u-coin').textContent='🪙 '+currentBalance;}
       customAlert('ระบบได้รับคำขอแล้ว โปรดรอผู้ดูแลตรวจสอบและอนุมัติ', 'แลกรางวัลสำเร็จ', '✅');
       await loadStoreData(); // โหลดข้อมูลใหม่ทั้งหมดเพื่ออัปเดตยอดคงเหลือให้ตรงกัน 100%
       
@@ -322,22 +258,7 @@ async function processRedeem(rewardId) {
   }
 }
 
-async function callAPI(method, params, timeoutMs=25000) {
-  const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts);
-    clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return await resp.json();
-  } catch(e) {
-    clearTimeout(tid);
-    throw e;
-  }
-}
+async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
 
 init();
 </script>

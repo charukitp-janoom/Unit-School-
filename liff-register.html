@@ -61,222 +61,49 @@ select.form-control { cursor: pointer; appearance: none; background-image: url("
 .ca-msg { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
 .ca-btn { width: 100%; padding: 12px 0; border-radius: 10px; font-size: 16px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; border: none; background: var(--primary); color: #fff; transition: 0.2s;}
 .ca-btn:active { transform: scale(0.96); }
-</style>
-</head>
-<body>
 
-<!-- Loading Screen -->
-<div id="ov-load" class="ov">
-  <div class="spinner"></div>
-  <div id="load-text" style="color:var(--muted); font-weight:600;">กำลังเชื่อมต่อศูนย์ข้อมูล...</div>
-</div>
-
-<!-- Custom Alert Modal -->
-<div id="custom-alert" class="ca-ov">
-  <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
-    <button class="ca-btn" onclick="closeCustomAlert()">รับทราบ</button>
-  </div>
-</div>
-
-<div class="header-title dynamic-app-name">Smart Soldier Online</div>
-<div class="header-sub">แบบฟอร์มรายงานตัวกำลังพล (รปจ.)</div>
-
-<div class="container hidden" id="main-ui">
-  <!-- Profile Section -->
-  <div class="profile-card">
-    <img src="" id="p-img" class="profile-img" alt="Profile" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
-    <div id="p-name" class="profile-name">-</div>
-    <div class="profile-sub">ดึงข้อมูลจาก LINE อัตโนมัติ</div>
-  </div>
-
-  <form id="reg-form" onsubmit="submitForm(event)">
-    <div class="form-group">
-      <label class="form-label">ยศ (Rank) <span style="color:var(--danger)">*</span></label>
-      <select id="i-rank" class="form-control" required>
-        <option value="" disabled selected>-- เลือกยศ --</option>
-        <option value="พลฯ">พลทหาร (พลฯ)</option>
-        <option value="ส.ต.">สิบตรี (ส.ต.)</option>
-        <option value="ส.ท.">สิบโท (ส.ท.)</option>
-        <option value="ส.อ.">สิบเอก (ส.อ.)</option>
-        <option value="จ.ส.ต.">จ่าสิบตรี (จ.ส.ต.)</option>
-        <option value="จ.ส.ท.">จ่าสิบโท (จ.ส.ท.)</option>
-        <option value="จ.ส.อ.">จ่าสิบเอก (จ.ส.อ.)</option>
-        <option value="ร.ต.">ร้อยตรี (ร.ต.)</option>
-        <option value="ร.ท.">ร้อยโท (ร.ท.)</option>
-        <option value="ร.อ.">ร้อยเอก (ร.อ.)</option>
-        <option value="พ.ต.">พันตรี (พ.ต.)</option>
-        <option value="พ.ท.">พันโท (พ.ท.)</option>
-        <option value="พ.อ.">พันเอก (พ.อ.)</option>
-        <option value="นชท.">นักเรียนช่างฝีมือทหาร (นชท.)</option>
-        <option value="นนส.">นักเรียนนายสิบ (นนส.)</option>
-        <option value="นนร.">นักเรียนนายร้อย (นนร.)</option>
-        <option value="นาย">นาย (พลเรือน)</option>
-        <option value="นาง">นาง (พลเรือน)</option>
-        <option value="นางสาว">นางสาว (พลเรือน)</option>
-      </select>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">ชื่อ - นามสกุล (ไม่ต้องใส่ยศ) <span style="color:var(--danger)">*</span></label>
-      <input type="text" id="i-fullname" class="form-control" placeholder="เช่น ใจดี มีสุข" required>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">ชื่อเล่น (Nickname)</label>
-      <input type="text" id="i-nickname" class="form-control" placeholder="เช่น ผู้กองเบิร์ด, จ่าแดง (ถ้ามี)">
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">ตำแหน่ง / สังกัด <span style="color:var(--danger)">*</span></label>
-      <input type="text" id="i-position" class="form-control" placeholder="เช่น ผบ.หมู่ ร.1 พัน.1" required>
-    </div>
-
-    <button type="submit" id="btn-submit" class="btn">ยืนยันการรายงานตัว</button>
-  </form>
-</div>
-
-<script>
-// >>> เปลี่ยน LIFF_ID และ GAS_URL ให้ตรงกับของคุณ <<<
-const LIFF_ID = '2009717287-28e2ynXL';   
+/* Shared military field layout */
+body{padding:24px 16px;background:radial-gradient(ellipse at top,#203426 0%,var(--bg) 65%);align-items:center}
+main.container{width:100%;max-width:620px;margin:12px auto;padding:28px;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--secondary);border-radius:20px;box-shadow:0 18px 55px #0006}
+#app>h1{color:var(--secondary);font-size:25px;letter-spacing:.5px;margin-bottom:8px}
+#app>p{color:var(--muted);line-height:1.65;margin:8px 0 16px}
+form{margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
+form>label{display:block;font-weight:700;color:var(--text);margin:18px 0 8px;font-size:14px}
+form .form-control{background-color:var(--bg);color:var(--text)}
+select[multiple]{min-height:116px;background-image:none!important}
+.btn{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;margin-top:14px;box-shadow:0 5px 16px #0003}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn:focus-visible,.choice-btn:focus-within{outline:2px solid var(--secondary);outline-offset:3px}
+section{margin-top:24px}section>h2{color:var(--secondary);margin-bottom:16px}section>p{line-height:1.8;margin:10px 0}
+.exam-status{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
+.q-dot{padding:0;font-family:inherit}.q-progress{gap:8px}.q-box h3{line-height:1.7;font-size:19px}
+.choice-btn{margin:12px 0;line-height:1.6}.choice-btn input{accent-color:var(--secondary);width:20px;height:20px;flex-shrink:0}
+.exam-nav{display:flex;gap:12px}.exam-nav .btn{flex:1}.exam-nav .btn:first-child{background:var(--surf2,#252525);border:1px solid var(--border)}
+.confirm-card{padding:20px;margin-top:18px;border:1px solid var(--secondary);border-radius:14px;background:var(--surf2,#242424)}
+#error{max-width:620px;margin:12px auto;color:var(--danger);line-height:1.6}#error:empty{display:none}
+@media(max-width:480px){body{padding:12px}main.container{padding:20px 16px;margin:0 auto}.q-box{padding:18px}.choice-btn{padding:14px}}
+</style></head><body><main id="app" class="container"></main><p id="error" role="alert"></p><script src="unit-school-client.js"></script><script>const LIFF_ID = '2009717287-28e2ynXL';   
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
+const $=id=>document.getElementById(id);
+async function callAPI(method,params,timeoutMs=15000){return window.UnitSchool.request(GAS_URL,method,params,timeoutMs);}
+function text(tag,value,parent){const el=document.createElement(tag);el.textContent=value??'';parent.append(el);return el;}
+function options(el,values,selected=[]){el.replaceChildren();if(!el.multiple)el.add(new Option('-- เลือก --',''));for(const v of [...new Set([...(values||[]).map(v=>typeof v==='object'?v.value??v.name??v.label:v),...selected].filter(Boolean))])el.add(new Option(v,v,false,selected.includes(v)));}
+function branding(c){document.title=c.appName||'Unit School';text('h1',c.appName,root);text('p',c.orgName,root);if(c.logoUrl){try{const u=new URL(c.logoUrl);if(u.protocol==='https:'){const img=document.createElement('img');img.src=u.href;img.alt='Logo';img.width=80;root.append(img);}}catch{}}for(const [k,v] of [['colorPrimary','--primary'],['colorSecondary','--secondary']])if(c[k]&&CSS.supports('color',c[k]))document.documentElement.style.setProperty(v,c[k]);text('p',c.terms||c.termsText,root);}
+const root=$('app');let profile,config={};
+function button(label,fn,parent=root){const b=text('button',label,parent);b.className='btn';b.type='button';b.onclick=()=>Promise.resolve().then(()=>{$('error').textContent='';return fn();}).catch(showError);return b;}
+function showError(e){$('error').textContent=e.message||String(e);}
+async function request(method,p){const r=await callAPI(method,p);if(r.status&&r.status!=='ok')throw Error(r.message||'เกิดข้อผิดพลาด');return r;}
+async function init(){try{await liff.init({liffId:LIFF_ID});if(!liff.isLoggedIn()){liff.login();return;}profile=await liff.getProfile();await load();}catch(e){showError(e);}}
 
-let profileData = null;
-
-// Custom Alert Function
-function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
-  document.getElementById('ca-icon').textContent = icon;
-  document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
-  document.getElementById('custom-alert').classList.add('active');
-}
-function closeCustomAlert() { 
-  document.getElementById('custom-alert').classList.remove('active'); 
-}
-
-async function init() {
-  try {
-    await liff.init({ liffId: LIFF_ID });
-    if (!liff.isLoggedIn()) { liff.login(); return; }
-    
-    // ดึง Config เพื่อโหลดสีและชื่อแอป
-    try {
-      const configRes = await callAPI('GET', { action: 'get_config' });
-      if(configRes.status === 'ok' && configRes.config) {
-        const c = configRes.config;
-        document.documentElement.style.setProperty('--primary', c.colorPrimary);
-        document.documentElement.style.setProperty('--secondary', c.colorSecondary);
-        document.querySelectorAll('.dynamic-app-name').forEach(el => el.textContent = c.appName);
-        document.title = "รายงานตัว - " + c.appName;
-      }
-    } catch(e) { console.log('Config Load Warning:', e); }
-
-    // ดึงข้อมูลโปรไฟล์จาก LINE
-    profileData = await liff.getProfile();
-    
-    // อัปเดตรูปภาพโปรไฟล์และชื่อลงในหน้าจอ
-    document.getElementById('p-img').src = profileData.pictureUrl || 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
-    document.getElementById('p-name').textContent = profileData.displayName;
-
-    document.getElementById('load-text').textContent = 'ตรวจสอบประวัติกำลังพล...';
-    
-    // ตรวจสอบประวัติการลงทะเบียน
-    const res = await callAPI('GET', { action: 'get_member', userId: profileData.userId });
-    
-    if (res.status === 'ok' && res.member) {
-      // หากเคยลงทะเบียนแล้ว ให้ดึงข้อมูลมาแสดงเป็นค่า Default 
-      document.getElementById('i-rank').value = res.member.rank;
-      document.getElementById('i-fullname').value = res.member.fullName;
-      document.getElementById('i-nickname').value = res.member.nickname || '';
-      document.getElementById('i-position').value = res.member.position;
-      document.getElementById('btn-submit').textContent = 'อัปเดตประวัติกำลังพล';
-    }
-
-    // ปิดหน้าโหลดและแสดงฟอร์ม
-    document.getElementById('ov-load').classList.add('hidden');
-    document.getElementById('main-ui').classList.remove('hidden');
-
-  } catch(e) {
-    document.getElementById('ov-load').classList.add('hidden');
-    customAlert(e.message, 'เชื่อมต่อล้มเหลว', '❌');
-  }
+let member=null;
+async function load(){const c=await request('GET',{action:'get_config'});config=c.config||{};branding(config);const r=await request('GET',{action:'get_member',userId:profile.userId});member=r.member;const form=document.createElement('form');root.append(form);const fields={};
+function field(key,label,kind='input'){const l=text('label',label,form),el=document.createElement(kind);el.className='form-control';el.id=key;l.htmlFor=key;form.append(el);fields[key]=el;return el;}
+const rank=field('rank','ยศ','select');options(rank,config.rankOptions||['พลฯ','ส.ต.','ส.ท.','ส.อ.','จ.ส.ต.','จ.ส.ท.','จ.ส.อ.','ร.ต.','ร.ท.','ร.อ.','พ.ต.','พ.ท.','พ.อ.','พล.ต.','พล.ท.','พล.อ.'],[member?.rank]);
+for(const [key,label] of [['fullName','ชื่อ - นามสกุล'],['nickname','ชื่อเล่น (ไม่บังคับ)'],['position','ตำแหน่ง']])field(key,label).value=member?.[key]||'';
+const unit=field('unit','สังกัด',config.unitOptions?.length?'select':'input');if(config.unitOptions?.length)options(unit,config.unitOptions,[member?.unit]);else{unit.value=member?.unit||'';unit.placeholder='เช่น ร.1 พัน.1';}const courses=field('courses','หลักสูตรที่สมัคร (ไม่บังคับ เลือกได้หลายรายการ)','select');courses.multiple=true;options(courses,config.courseOptions||[],Array.isArray(member?.courses)?member.courses:String(member?.courses||'').split(',').map(v=>v.trim()).filter(Boolean));
+for(const key of ['rank','fullName','position','unit'])fields[key].required=true;
+const submit=button(member?'อัปเดตประวัติ':'ยืนยันการรายงานตัว',()=>{},form);submit.type='submit';submit.onclick=null;
+if(config.registrationOpen===false&&!member){submit.disabled=true;text('p','ปิดรับสมัครสมาชิกใหม่',form);}
+form.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{await request('POST',{action:'liff_register',userId:profile.userId,displayName:profile.displayName,pictureUrl:profile.pictureUrl||'',...Object.fromEntries(Object.entries(fields).filter(([k])=>k!=='courses').map(([k,v])=>[k,v.value.trim()])),courses:Array.from(courses.selectedOptions,o=>o.value)});form.replaceChildren();text('h2','บันทึกประวัติสำเร็จ',form);button('ปิดหน้าต่าง',()=>liff.closeWindow(),form);}catch(e){showError(e);submit.disabled=false;}};
 }
 
-async function submitForm(e) {
-  e.preventDefault();
-  if(!profileData) return;
-
-  const btn = document.getElementById('btn-submit');
-  btn.disabled = true;
-  btn.textContent = 'กำลังส่งข้อมูล...';
-  document.getElementById('ov-load').classList.remove('hidden');
-  document.getElementById('load-text').textContent = 'กำลังบันทึกลงฐานข้อมูล...';
-
-  // เตรียมข้อมูลส่งไปที่ GAS (มีช่อง nickname เพิ่มเข้ามา)
-  const payload = {
-    action: 'liff_register',
-    userId: profileData.userId,
-    displayName: profileData.displayName,
-    pictureUrl: profileData.pictureUrl || '', 
-    rank: document.getElementById('i-rank').value,
-    fullName: document.getElementById('i-fullname').value,
-    nickname: document.getElementById('i-nickname').value,
-    position: document.getElementById('i-position').value
-  };
-
-  try {
-    const res = await callAPI('POST', payload);
-    document.getElementById('ov-load').classList.add('hidden');
-    
-    if(res.status === 'ok') {
-      document.getElementById('main-ui').innerHTML = `
-        <div style="text-align:center; padding: 40px 0;">
-          <div style="font-size:70px; margin-bottom:10px; color:var(--primary);">🎖️</div>
-          <h2 style="color:var(--text); margin-bottom:10px;">รายงานตัวสำเร็จ!</h2>
-          <p style="color:var(--muted); margin-bottom:30px; line-height:1.6;">ระบบได้บันทึกประวัติกำลังพล<br>ของคุณเข้าสู่ฐานข้อมูลเรียบร้อยแล้ว</p>
-          <button class="btn" onclick="liff.closeWindow()">ปิดหน้าต่าง</button>
-        </div>
-      `;
-    } else {
-      customAlert(res.message, 'เกิดข้อผิดพลาด', '⚠️');
-      btn.disabled = false;
-      btn.textContent = 'ยืนยันการรายงานตัว';
-    }
-  } catch(err) {
-    document.getElementById('ov-load').classList.add('hidden');
-    customAlert('เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่', 'เชื่อมต่อล้มเหลว', '📡');
-    btn.disabled = false;
-    btn.textContent = 'ยืนยันการรายงานตัว';
-  }
-}
-
-// API Helper 
-async function callAPI(method, params, timeoutMs=15000) {
-  const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') {
-      url += '?' + new URLSearchParams(params).toString();
-      opts.method = 'GET';
-    } else {
-      opts.method  = 'POST';
-      opts.headers = { 'Content-Type':'text/plain' };
-      opts.body    = JSON.stringify(params);
-    }
-    const resp = await fetch(url, opts);
-    clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return await resp.json();
-  } catch(e) {
-    clearTimeout(tid);
-    throw e;
-  }
-}
-
-init();
-</script>
-</body>
-</html>
+init();</script></body></html>

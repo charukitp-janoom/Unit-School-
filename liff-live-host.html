@@ -154,6 +154,7 @@ select { cursor: pointer; appearance: none; background-image: url("data:image/sv
 .modal-btn-confirm { background: var(--config-primary, #46178f); color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
 .modal-btn:active { transform: scale(0.96); }
 </style>
+<script src="unit-school-client.js"></script>
 </head>
 <body>
 
@@ -251,13 +252,13 @@ let currentPlayers = [];
 let allMembers = []; 
 let appConfig = null;
 
-let qTimeLeft = 20;
+let qTimeLeft = 0;
 
 // --- Modal Functions ---
 function showModal(icon, title, msg, isConfirm = false, onConfirm = null) {
   document.getElementById('modal-icon').textContent = icon;
   document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-msg').innerHTML = msg;
+  document.getElementById('modal-msg').textContent = msg;
   
   const btnGroup = document.getElementById('modal-btn-group');
   if (isConfirm) {
@@ -324,9 +325,9 @@ async function doLogin() {
   btn.textContent = 'กำลังตรวจสอบ...'; btn.disabled = true;
 
   try {
-    const res = await callAPI('GET', { action:'admin_data', secret: secret });
+    const login = await callAPI('POST', {action:'admin_login', secret}); if(login.status !== 'ok') throw new Error(login.message || 'Login failed'); document.getElementById('admin-pin').value=''; const res = await callAPI('POST', {action:'admin_data'});
     if(res.status === 'ok') {
-      adminSecret = secret;
+      adminSecret = '';
       allMembers = res.members || []; 
       
       if(res.config) { applyTemplate(res.config); }
@@ -334,7 +335,7 @@ async function doLogin() {
       if(res.questions) {
         const categories = [...new Set(res.questions.filter(q => q.active === 'YES').map(q => q.category || 'ทั่วไป'))];
         if (categories.length > 0) {
-          document.getElementById('sel-subject').innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join('');
+          document.getElementById('sel-subject').innerHTML = categories.map(c => `<option value="${UnitSchool.escapeHtml(c)}">${UnitSchool.escapeHtml(c)}</option>`).join('');
         } else {
           document.getElementById('sel-subject').innerHTML = `<option value="">ยังไม่มีข้อสอบในระบบ</option>`;
         }
@@ -384,8 +385,8 @@ function updateHostUI() {
     const listEl = document.getElementById('h-player-list');
     const newHtml = currentPlayers.map(p => `
       <div class="player-pill">
-        <img src="${getPicUrl(p.userId)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'"> 
-        ${getDisplayName(p.userId, p.fullName)}
+        <img src="${UnitSchool.escapeHtml(UnitSchool.safeUrl(getPicUrl(p.userId)))}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'"> 
+        ${UnitSchool.escapeHtml(getDisplayName(p.userId, p.fullName))}
       </div>`).join('');
     if(listEl.innerHTML !== newHtml) { listEl.innerHTML = newHtml; }
   }
@@ -431,11 +432,11 @@ function renderState() {
        document.getElementById(`h-txt-${bId}`).textContent = q.choices[k];
     });
 
-    qTimeLeft = 20;
+    qTimeLeft = Math.max(0,Math.ceil((Number(currentState.questionDeadline)-Date.now())/1000));
     clearInterval(countdownInterval);
     document.getElementById('h-timer').textContent = qTimeLeft;
     countdownInterval = setInterval(() => {
-      qTimeLeft--;
+      qTimeLeft = Math.max(0,Math.ceil((Number(currentState.questionDeadline)-Date.now())/1000));
       document.getElementById('h-timer').textContent = qTimeLeft;
       if(qTimeLeft <= 0) {
         clearInterval(countdownInterval);
@@ -496,10 +497,10 @@ function renderState() {
           html += `
             <div class="podium-place p-${idx+1}">
               <div class="pod-avatar-wrap">
-                <img src="${getPicUrl(p.userId)}" class="pod-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
+                <img src="${UnitSchool.escapeHtml(UnitSchool.safeUrl(getPicUrl(p.userId)))}" class="pod-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
               </div>
-              <div class="p-name">${p.name}</div>
-              <div class="p-score">${p.score}</div>
+              <div class="p-name">${UnitSchool.escapeHtml(p.name)}</div>
+              <div class="p-score">${Number(p.score)||0}</div>
               <div class="p-block">${idx+1}</div>
             </div>
           `;
@@ -532,12 +533,7 @@ function closeRoom() {
   });
 }
 
-async function callAPI(method, params) {
-  let url = GAS_URL, opts = { method: 'POST', headers: {'Content-Type':'text/plain'}, body: JSON.stringify(params) };
-  if(method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts = {method:'GET'}; }
-  const resp = await fetch(url, opts);
-  return await resp.json();
-}
+async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
 
 init();
 </script>

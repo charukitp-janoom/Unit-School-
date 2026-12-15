@@ -118,435 +118,54 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 .ans-val { font-weight: 600; line-height: 1.5; flex: 1; }
 .val-correct { color: var(--success); }
 .val-wrong { color: var(--danger); }
-</style>
-</head>
-<body>
-
-<div id="ov-load" class="ov">
-  <div class="spinner"></div>
-  <div style="font-weight:700; color:var(--muted);">กำลังเตรียมสนามทดสอบ...</div>
-</div>
-
-<!-- Custom Modal HTML -->
-<div id="custom-alert" class="ca-ov">
-  <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
-    <div id="ca-btn-group" class="ca-btn-group"></div>
-  </div>
-</div>
-
-<!-- Setup Screen -->
-<div id="ui-setup" class="main-area hidden">
-  <div class="setup-box">
-    <div style="font-size: 50px; margin-bottom: 10px;">🎖️</div>
-    <h2 style="color:var(--text); margin-bottom: 5px;">เลือกหลักสูตรการทดสอบ</h2>
-    <div style="font-size:13px; color:var(--muted);">โปรดอ่านคำสั่งให้ชัดเจนก่อนตอบ</div>
-    
-    <select id="inp-subject" class="select-subj">
-      <option value="">กำลังโหลดวิชา...</option>
-    </select>
-    
-    <button class="btn btn-primary" onclick="startExam()">เริ่มดำเนินการทดสอบ</button>
-    <button class="btn" style="background:transparent; border:1px solid var(--border); color:var(--muted); margin-top:15px;" onclick="liff.closeWindow()">กลับสู่ศูนย์ข้อมูล</button>
-  </div>
-</div>
-
-<!-- Exam Screen -->
-<div id="ui-exam" class="hidden" style="display: flex; flex-direction: column; height: 100vh;">
-  <div class="top-bar">
-    <div class="top-info">
-      <div class="t-app">📡 <span class="dynamic-app-name">System</span></div>
-      <div class="t-subj" id="t-subj-name">หลักสูตร: -</div>
-    </div>
-    <div class="timer" id="timer">--:--</div>
-  </div>
-  
-  <div class="main-area">
-    <div class="q-progress" id="q-dots"></div>
-    <div class="q-box">
-      <div class="q-num" id="q-label">หลักสูตร: - • ข้อ 1 จาก 10</div>
-      <div class="q-text" id="q-text">โหลดคำสั่ง...</div>
-    </div>
-    <div class="choices">
-      <div class="choice-btn" id="c-A" onclick="selectChoice('A')"><div class="c-label">A</div><div class="c-text" id="t-A">-</div></div>
-      <div class="choice-btn" id="c-B" onclick="selectChoice('B')"><div class="c-label">B</div><div class="c-text" id="t-B">-</div></div>
-      <div class="choice-btn" id="c-C" onclick="selectChoice('C')"><div class="c-label">C</div><div class="c-text" id="t-C">-</div></div>
-      <div class="choice-btn" id="c-D" onclick="selectChoice('D')"><div class="c-label">D</div><div class="c-text" id="t-D">-</div></div>
-    </div>
-  </div>
-  
-  <div class="controls">
-    <button class="btn" style="background:var(--surface); border:1px solid var(--border); color:var(--text); width: 60px;" onclick="prevQ()">←</button>
-    <button class="btn btn-gold" style="flex:1;" onclick="confirmSubmit()">📤 ส่งรายงานการทดสอบ</button>
-    <button class="btn" style="background:var(--surface); border:1px solid var(--border); color:var(--text); width: 60px;" onclick="nextQ()">→</button>
-  </div>
-</div>
-
-<!-- Premium Result Screen -->
-<div id="ui-result" class="main-area hidden" style="padding: 15px;">
-  
-  <div class="res-header-card">
-    <div class="score-circle-wrap">
-      <div class="score-circle">
-        <div class="sc-val" id="r-score">0</div>
-        <div class="sc-max">/ <span id="r-max">0</span></div>
-      </div>
-    </div>
-    <div class="badge-status" id="r-badge">✅ ผ่านเกณฑ์ประเมิน</div>
-    <div class="res-user-name" id="r-name">ชื่อ-นามสกุล</div>
-    <div class="res-user-sub" id="r-sub">ยศ · สังกัด</div>
-  </div>
-  
-  <div class="stats-grid">
-    <div class="stat-box-small">
-      <div class="st-val" id="r-pct">0%</div>
-      <div class="st-lbl">เปอร์เซ็นต์</div>
-    </div>
-    <div class="stat-box-small">
-      <div class="st-val" id="r-correct" style="color:var(--success);">0</div>
-      <div class="st-lbl">ตอบถูก</div>
-    </div>
-    <div class="stat-box-small">
-      <div class="st-val" id="r-wrong" style="color:var(--danger);">0</div>
-      <div class="st-lbl">ตอบผิด</div>
-    </div>
-  </div>
-
-  <div class="rank-card">
-    <div class="rank-val" id="r-rank">#1</div>
-    <div class="rank-lbl" id="r-rank-total">อันดับปัจจุบัน จากผู้เข้ารับการประเมินทั้งหมด 1 นาย</div>
-  </div>
-  
-  <div style="display:flex; align-items:center; gap:8px; margin: 10px 5px 15px; font-weight:700; font-size:15px; color:var(--secondary); text-transform: uppercase;">
-    📋 สรุปรายงานการประเมิน
-  </div>
-  
-  <div id="r-list"></div>
-  
-  <button class="btn btn-primary" style="margin-top:20px; font-size:18px;" onclick="liff.closeWindow()">กลับสู่ศูนย์ข้อมูล</button>
-</div>
-
-<script>
-const LIFF_ID = '2009717287-nSod0Xpx';   
+/* Shared military field layout */
+body{padding:24px 16px;background:radial-gradient(ellipse at top,#203426 0%,var(--bg) 65%);align-items:center}
+main.container{width:100%;max-width:620px;margin:12px auto;padding:28px;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--secondary);border-radius:20px;box-shadow:0 18px 55px #0006}
+#app>h1{color:var(--secondary);font-size:25px;letter-spacing:.5px;margin-bottom:8px}
+#app>p{color:var(--muted);line-height:1.65;margin:8px 0 16px}
+form{margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
+form>label{display:block;font-weight:700;color:var(--text);margin:18px 0 8px;font-size:14px}
+form .form-control{background-color:var(--bg);color:var(--text)}
+select[multiple]{min-height:116px;background-image:none!important}
+.btn{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;margin-top:14px;box-shadow:0 5px 16px #0003}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn:focus-visible,.choice-btn:focus-within{outline:2px solid var(--secondary);outline-offset:3px}
+section{margin-top:24px}section>h2{color:var(--secondary);margin-bottom:16px}section>p{line-height:1.8;margin:10px 0}
+.exam-status{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
+.q-dot{padding:0;font-family:inherit}.q-progress{gap:8px}.q-box h3{line-height:1.7;font-size:19px}
+.choice-btn{margin:12px 0;line-height:1.6}.choice-btn input{accent-color:var(--secondary);width:20px;height:20px;flex-shrink:0}
+.exam-nav{display:flex;gap:12px}.exam-nav .btn{flex:1}.exam-nav .btn:first-child{background:var(--surf2,#252525);border:1px solid var(--border)}
+.confirm-card{padding:20px;margin-top:18px;border:1px solid var(--secondary);border-radius:14px;background:var(--surf2,#242424)}
+#error{max-width:620px;margin:12px auto;color:var(--danger);line-height:1.6}#error:empty{display:none}
+@media(max-width:480px){body{padding:12px}main.container{padding:20px 16px;margin:0 auto}.q-box{padding:18px}.choice-btn{padding:14px}}
+</style></head><body><main id="app" class="container"></main><p id="error" role="alert"></p><script src="unit-school-client.js"></script><script>const LIFF_ID = '2009717287-nSod0Xpx';   
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
+const $=id=>document.getElementById(id);
+async function callAPI(method,params,timeoutMs=15000){return window.UnitSchool.request(GAS_URL,method,params,timeoutMs);}
+function text(tag,value,parent){const el=document.createElement(tag);el.textContent=value??'';parent.append(el);return el;}
+function options(el,values,selected=[]){el.replaceChildren();if(!el.multiple)el.add(new Option('-- เลือก --',''));for(const v of [...new Set([...(values||[]).map(v=>typeof v==='object'?v.value??v.name??v.label:v),...selected].filter(Boolean))])el.add(new Option(v,v,false,selected.includes(v)));}
+function branding(c){document.title=c.appName||'Unit School';text('h1',c.appName,root);text('p',c.orgName,root);if(c.logoUrl){try{const u=new URL(c.logoUrl);if(u.protocol==='https:'){const img=document.createElement('img');img.src=u.href;img.alt='Logo';img.width=80;root.append(img);}}catch{}}for(const [k,v] of [['colorPrimary','--primary'],['colorSecondary','--secondary']])if(c[k]&&CSS.supports('color',c[k]))document.documentElement.style.setProperty(v,c[k]);text('p',c.terms||c.termsText,root);}
+const root=$('app');let profile,config={};
+function button(label,fn,parent=root){const b=text('button',label,parent);b.className='btn';b.type='button';b.onclick=()=>Promise.resolve().then(()=>{$('error').textContent='';return fn();}).catch(showError);return b;}
+function showError(e){$('error').textContent=e.message||String(e);}
+async function request(method,p){const r=await callAPI(method,p);if(r.status&&r.status!=='ok')throw Error(r.message||'เกิดข้อผิดพลาด');return r;}
+async function init(){try{await liff.init({liffId:LIFF_ID});if(!liff.isLoggedIn()){liff.login();return;}profile=await liff.getProfile();await load();}catch(e){showError(e);}}
 
-let userId = '';
-let allSubjects = [];
-let questions = [];
-let answers = {};
-let currentQ = 0;
-let timeLeft = 0;
-let timerInt = null;
-let submitted = false;
-let selectedSubject = '';
-let alerted5Min = false;
-let memberInfo = null; 
-
-// ฟังก์ชันสร้างเสียงแจ้งเตือน
-function playNotificationSound() {
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    const ctx = new AudioContext();
-    function playTone(freq, startTime) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, startTime);
-      gain.gain.setValueAtTime(0.3, startTime); 
-      gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.5);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(startTime);
-      osc.stop(startTime + 0.5);
-    }
-    playTone(880, ctx.currentTime);
-    playTone(1108.73, ctx.currentTime + 0.15);
-  } catch (e) { console.log("Audio not supported"); }
+let attempt=null,answers={},timer=null,busy=false,retake=true,subject='',panel,select,startButton,finished=false;
+let currentQuestion=0;
+const key=()=> 'exam_'+profile.userId+'_'+subject;
+async function load(){const r=await request('GET',{action:'get_subjects',userId:profile.userId});config=r.config||{};branding(config);retake=(r.examRetake??config.examRetake)!==false;const completed=r.completedSubjects||[];text('p','เก็บคะแนนสูงสุด และรับเหรียญเฉพาะคะแนนที่เพิ่มขึ้น',root);text('p','ผ่านแล้ว '+completed.length+' / '+(r.subjects||[]).length+' หลักสูตร',root);select=document.createElement('select');select.className='select-subj';select.add(new Option('-- เลือกวิชา --',''));for(const s of r.subjects||[]){const done=completed.some(c=>(typeof c==='string'?c:c.subject||c.name)===s.name);const o=new Option(s.name+' ('+s.count+' ข้อ)'+(done?' ✅ ผ่านแล้ว':''),s.name);o.disabled=done&&!retake;select.add(o);}root.append(select);startButton=button('เริ่มทดสอบ',()=>{if(attempt&&!finished)return;subject=select.value;if(!subject)throw Error('โปรดเลือกวิชา');return start();});panel=document.createElement('section');root.append(panel);}
+function deadline(){return typeof attempt.deadline==='number'?attempt.deadline:Date.parse(attempt.deadline);}
+async function start(){if(busy)return;busy=true;startButton.disabled=true;select.disabled=true;try{const r=await request('POST',{action:'start_exam',userId:profile.userId,subject});if(!r.attemptId||!Array.isArray(r.questions)||!r.questions.length)throw Error('ข้อมูลรอบสอบไม่ถูกต้อง');attempt=r;if(!Number.isFinite(deadline()))throw Error('เวลาสิ้นสุดไม่ถูกต้อง');answers={};try{const saved=JSON.parse(localStorage.getItem(key()));if(saved?.attemptId===attempt.attemptId)for(const q of attempt.questions)if(Object.hasOwn(q.choices,saved.answers?.[q.questionId]))answers[q.questionId]=saved.answers[q.questionId];}catch{}finished=false;currentQuestion=0;render();}catch(e){if(!attempt||finished){startButton.disabled=false;select.disabled=false;}throw e;}finally{busy=false;}} 
+function save(){try{localStorage.setItem(key(),JSON.stringify({attemptId:attempt.attemptId,answers}));}catch{}}
+function render(){
+ clearInterval(timer);panel.replaceChildren();const status=text('div','',panel);status.className='exam-status';text('span','ตอบแล้ว '+Object.keys(answers).length+' / '+attempt.questions.length+' ข้อ',status);const clock=text('span','',status);clock.className='timer';
+ const dots=text('div','',panel);dots.className='q-progress';attempt.questions.forEach((q,i)=>{const dot=button(String(i+1),()=>{currentQuestion=i;render();},dots);dot.className='q-dot'+(answers[q.questionId]?' answered':'')+(i===currentQuestion?' active':'');});
+ const q=attempt.questions[currentQuestion],card=text('div','',panel);card.className='q-box';text('p','ข้อ '+(currentQuestion+1)+' / '+attempt.questions.length+' • '+subject,card).className='q-num';text('h3',q.questionText,card);
+ for(const [letter,value] of Object.entries(q.choices||{})){if(!value)continue;const label=text('label','',panel);label.className='choice-btn'+(answers[q.questionId]===letter?' selected':'');const input=document.createElement('input');input.type='radio';input.name='answer';input.value=letter;input.checked=answers[q.questionId]===letter;input.onchange=()=>{if(busy||finished||Date.now()>=deadline())return;answers[q.questionId]=letter;save();render();};label.append(input,document.createTextNode(letter+': '+value));}
+ const nav=text('div','',panel);nav.className='exam-nav';button('← ข้อก่อนหน้า',()=>{currentQuestion--;render();},nav).disabled=currentQuestion===0;button('ข้อถัดไป →',()=>{currentQuestion++;render();},nav).disabled=currentQuestion===attempt.questions.length-1;button('ส่งคำตอบ',confirmSubmit,panel);
+ const tick=()=>{const remaining=Math.max(0,Math.ceil((deadline()-Date.now())/1000));clock.textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(!remaining){clearInterval(timer);submit().catch(showError);}};timer=setInterval(tick,1000);Promise.resolve().then(tick);
 }
+function confirmSubmit(){if(busy||finished||panel.querySelectorAll('aside').length)return;const box=text('aside','',panel);box.className='confirm-card';box.setAttribute('role','alertdialog');box.setAttribute('aria-label','ยืนยันส่งคำตอบ');const left=attempt.questions.length-Object.keys(answers).length;text('p',left?'ยังไม่ได้ตอบ '+left+' ข้อ ต้องการส่งคำตอบหรือไม่?':'ตอบครบทุกข้อแล้ว ยืนยันส่งคำตอบหรือไม่?',box);button('ยืนยันส่งคำตอบ',submit,box);button('กลับไปตรวจคำตอบ',()=>box.remove(),box);}
+async function submit(){if(busy||finished||!attempt)return;busy=true;clearInterval(timer);save();try{const r=await request('POST',{action:'submit_exam',userId:profile.userId,subject,attemptId:attempt.attemptId,answers});try{localStorage.removeItem(key());}catch{}finished=true;startButton.disabled=false;select.disabled=false;panel.replaceChildren();text('h2','ผลการทดสอบ',panel);text('p','คะแนน '+r.totalScore+' / '+r.maxScore+' ('+r.percentage+'%)',panel);text('p',(r.passed??r.percentage>=60)?'✅ ผ่านเกณฑ์':'ยังไม่ผ่านเกณฑ์',panel);text('p','คะแนนสูงสุด: '+(r.bestScore??r.highestScore??Math.max(r.previousBest||0,r.totalScore))+' • เหรียญเพิ่ม: '+(r.earnedPoints??0),panel);const m=r.member||attempt.member;text('p',[m?.rank,m?.fullName,m?.nickname,m?.position,m?.unit].filter(Boolean).join(' • '),panel);for(const item of r.results||[]){const q=attempt.questions.find(q=>q.questionId===item.qid);text('p',(item.isCorrect?'✅ ':'❌ ')+(q?.questionText||'')+' • คำตอบ: '+(item.userAnswer||'-')+' • เฉลย: '+(item.correct||'-'),panel);}if(!retake){const option=Array.from(select.options).find(o=>o.value===subject);if(option)option.disabled=true;select.value='';}if(retake)button('สอบอีกครั้ง',start,panel);}catch(e){panel.querySelectorAll('button').forEach(b=>b.remove());button('ลองส่งคำตอบอีกครั้ง',submit,panel);button('เริ่มรอบใหม่',()=>{finished=true;return start();},panel);if(Date.now()<deadline())timer=setInterval(()=>{if(Date.now()>=deadline()){clearInterval(timer);submit().catch(showError);}},1000);throw e;}finally{busy=false;}}
 
-// Custom Modal Functions
-function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
-  document.getElementById('ca-icon').textContent = icon;
-  document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
-  document.getElementById('ca-btn-group').innerHTML = `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">รับทราบ</button>`;
-  document.getElementById('custom-alert').classList.add('active');
-}
-function closeCustomAlert() { document.getElementById('custom-alert').classList.remove('active'); }
-
-let confirmCallback = null;
-function customConfirm(msg, callback, title="ยืนยันคำสั่ง", icon="❓", btnClass="ca-btn-confirm") {
-  document.getElementById('ca-icon').textContent = icon;
-  document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
-  document.getElementById('ca-btn-group').innerHTML = `
-    <button class="ca-btn ca-btn-cancel" onclick="closeCustomAlert()">ยกเลิก</button>
-    <button class="ca-btn ${btnClass}" id="btn-ca-ok">ยืนยัน</button>
-  `;
-  confirmCallback = callback;
-  document.getElementById('btn-ca-ok').onclick = () => { closeCustomAlert(); if(confirmCallback) confirmCallback(); };
-  document.getElementById('custom-alert').classList.add('active');
-}
-
-async function init() {
-  try {
-    await liff.init({ liffId: LIFF_ID });
-    if (!liff.isLoggedIn()) { liff.login(); return; }
-    
-    userId = (await liff.getProfile()).userId;
-    
-    const res = await callAPI('GET', { action: 'get_subjects', userId: userId });
-    if(res.status === 'ok') {
-      if(res.config) { 
-        document.documentElement.style.setProperty('--primary', res.config.colorPrimary);
-        document.documentElement.style.setProperty('--secondary', res.config.colorSecondary);
-        document.querySelectorAll('.dynamic-app-name').forEach(el => el.textContent = res.config.appName); 
-      }
-      
-      memberInfo = res.member; 
-      allSubjects = res.subjects || [];
-      const completed = res.completedSubjects || [];
-      const sel = document.getElementById('inp-subject');
-      sel.innerHTML = '<option value="">-- เลือกหลักสูตร --</option>';
-      
-      let hasAvailable = false;
-      allSubjects.forEach(s => {
-        if(completed.includes(s.name)) {
-          sel.innerHTML += `<option value="${s.name}" disabled>✅ ${s.name} (ประเมินผ่านแล้ว)</option>`;
-        } else {
-          sel.innerHTML += `<option value="${s.name}">${s.name} (${s.count} ข้อ)</option>`;
-          hasAvailable = true;
-        }
-      });
-      
-      if(!hasAvailable) sel.innerHTML = '<option value="">🎉 กำลังพลผ่านการประเมินทุกหลักสูตรแล้ว</option>';
-      
-      timeLeft = (res.examTimeMinutes || 20) * 60;
-      document.getElementById('ov-load').classList.add('hidden');
-      document.getElementById('ui-setup').classList.remove('hidden');
-    } else {
-      customAlert(res.message, 'เกิดข้อผิดพลาด', '❌');
-    }
-  } catch(e) {
-    customAlert(e.message, 'การเชื่อมต่อขัดข้อง', '📡');
-  }
-}
-
-async function startExam() {
-  selectedSubject = document.getElementById('inp-subject').value;
-  if(!selectedSubject) return customAlert('โปรดระบุหลักสูตรที่จะเข้ารับการประเมิน', 'แจ้งเตือน', '⚠️');
-  
-  document.getElementById('ov-load').classList.remove('hidden');
-  try {
-    const res = await callAPI('GET', { action: 'get_questions', userId: userId, subject: selectedSubject });
-    if(res.status === 'ok') {
-      questions = res.questions || [];
-      if(questions.length === 0) throw new Error('ไม่พบข้อมูลข้อสอบในหลักสูตรนี้');
-      
-      const saved = localStorage.getItem(`exam_${userId}_${selectedSubject}`);
-      if(saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          answers = parsed.ans || {};
-          timeLeft = parsed.time || timeLeft;
-        } catch(e){}
-      }
-
-      if (timeLeft <= 300) alerted5Min = true; 
-      
-      document.getElementById('t-subj-name').textContent = `หลักสูตร: ${selectedSubject}`;
-      document.getElementById('ov-load').classList.add('hidden');
-      document.getElementById('ui-setup').classList.add('hidden');
-      document.getElementById('ui-exam').classList.remove('hidden');
-      
-      renderDots();
-      renderQuestion(0);
-      startTimer();
-    } else { throw new Error(res.message); }
-  } catch(e) {
-    document.getElementById('ov-load').classList.add('hidden');
-    customAlert(e.message, 'ดึงข้อมูลล้มเหลว', '❌');
-  }
-}
-
-function renderDots() {
-  let html = '';
-  for(let i=0; i<questions.length; i++) {
-    const isAns = answers[questions[i].questionId] ? 'answered' : '';
-    const isAct = i === currentQ ? 'active' : '';
-    html += `<div class="q-dot ${isAns} ${isAct}" onclick="goToQ(${i})">${i+1}</div>`;
-  }
-  document.getElementById('q-dots').innerHTML = html;
-}
-
-function renderQuestion(idx) {
-  currentQ = idx;
-  const q = questions[idx];
-  document.getElementById('q-label').textContent = `หลักสูตร: ${selectedSubject} • ข้อ ${idx+1} / ${questions.length}`;
-  document.getElementById('q-text').textContent = q.questionText;
-  
-  const savedAns = answers[q.questionId];
-  ['A','B','C','D'].forEach(k => {
-    const btn = document.getElementById(`c-${k}`);
-    document.getElementById(`t-${k}`).textContent = q.choices[k] || '-';
-    if(q.choices[k]) {
-      btn.style.display = 'flex';
-      btn.className = `choice-btn ${savedAns === k ? 'selected' : ''}`;
-    } else {
-      btn.style.display = 'none';
-    }
-  });
-  renderDots();
-}
-
-function selectChoice(ans) {
-  answers[questions[currentQ].questionId] = ans;
-  saveState();
-  renderQuestion(currentQ);
-  setTimeout(() => { if(currentQ < questions.length - 1) nextQ(); }, 300);
-}
-
-function prevQ() { if(currentQ > 0) renderQuestion(currentQ - 1); }
-function nextQ() { if(currentQ < questions.length - 1) renderQuestion(currentQ + 1); }
-function goToQ(i) { renderQuestion(i); }
-
-function saveState() {
-  localStorage.setItem(`exam_${userId}_${selectedSubject}`, JSON.stringify({ ans: answers, time: timeLeft }));
-}
-
-function startTimer() {
-  timerInt = setInterval(() => {
-    timeLeft--;
-    if(timeLeft % 5 === 0) saveState();
-    
-    const m = Math.floor(timeLeft / 60);
-    const s = timeLeft % 60;
-    const el = document.getElementById('timer');
-    el.textContent = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
-    
-    if(timeLeft === 300 && !alerted5Min) {
-      alerted5Min = true;
-      playNotificationSound(); 
-      customAlert('เหลือเวลาปฏิบัติการอีก 5 นาทีสุดท้าย กรุณาตรวจสอบให้ครบถ้วน!', 'แจ้งเตือนเวลา', '⏳');
-    }
-    
-    if(timeLeft <= 60) el.classList.add('danger');
-    
-    if(timeLeft <= 0) {
-      clearInterval(timerInt);
-      playNotificationSound(); 
-      customAlert('หมดเวลาปฏิบัติการ! ระบบกำลังส่งผลการประเมินอัตโนมัติ', 'หมดเวลา!', '⏰');
-      setTimeout(() => { submitExam(true); }, 2000);
-    }
-  }, 1000);
-}
-
-function confirmSubmit() {
-  const unanswered = questions.length - Object.keys(answers).length;
-  if(unanswered > 0) {
-    customConfirm(`พบคำถามที่ยังไม่ได้ตอบอีก <strong style="color:var(--danger)">${unanswered} ข้อ</strong><br>ยืนยันที่จะส่งรายงานหรือไม่?`, () => {
-      submitExam(false);
-    }, 'ตรวจสอบความเรียบร้อย', '⚠️', 'ca-btn-danger');
-  } else {
-    customConfirm(`กำลังพลได้ตอบคำถามครบทุกข้อแล้ว<br>ยืนยันการส่งรายงานเพื่อรับการประเมินใช่หรือไม่?`, () => {
-      submitExam(false);
-    }, 'ส่งรายงานการทดสอบ', '📤');
-  }
-}
-
-async function submitExam(isTimeout) {
-  if(submitted) return; submitted = true;
-  clearInterval(timerInt);
-  document.getElementById('ov-load').classList.remove('hidden');
-  document.querySelector('#ov-load div:nth-child(2)').textContent = 'กำลังประมวลผลคะแนน...';
-  
-  try {
-    const res = await callAPI('POST', { action: 'submit_exam', userId: userId, subject: selectedSubject, answers: answers });
-    if(res.status === 'ok') {
-      localStorage.removeItem(`exam_${userId}_${selectedSubject}`);
-      
-      document.getElementById('r-score').textContent = res.totalScore;
-      document.getElementById('r-max').textContent = res.maxScore;
-      
-      const pct = res.percentage;
-      const isPass = pct >= 60; // เกณฑ์ทหาร 60%
-      
-      const badgeEl = document.getElementById('r-badge');
-      badgeEl.className = `badge-status ${isPass ? 'pass' : 'fail'}`;
-      badgeEl.innerHTML = isPass ? '✅ ผ่านเกณฑ์ประเมิน' : '❌ ไม่ผ่านเกณฑ์ (ต้องซ่อม)';
-      
-      if(memberInfo) {
-        let nickText = memberInfo.nickname ? ` (${memberInfo.nickname})` : '';
-        document.getElementById('r-name').textContent = memberInfo.fullName + nickText || '-';
-        document.getElementById('r-sub').textContent = `${memberInfo.rank || ''} ${memberInfo.position ? '· ' + memberInfo.position : ''}`;
-      } else {
-        liff.getProfile().then(p => document.getElementById('r-name').textContent = p.displayName);
-        document.getElementById('r-sub').textContent = 'กำลังพล';
-      }
-
-      document.getElementById('r-pct').textContent = res.percentage + '%';
-      document.getElementById('r-correct').textContent = res.totalScore;
-      document.getElementById('r-wrong').textContent = res.maxScore - res.totalScore;
-      
-      document.getElementById('r-rank').textContent = '#' + (res.rank || 1);
-      document.getElementById('r-rank-total').textContent = `อันดับปัจจุบัน จากผู้เข้ารับการประเมินทั้งหมด ${res.total || 1} นาย`;
-      
-      let resHtml = '';
-      res.results.forEach((r, i) => {
-        const q = questions.find(q => q.questionId === r.qid);
-        const qText = q?.questionText || '-';
-        
-        const userAnsLetter = r.userAnswer || '-';
-        const userAnsText = (q && q.choices && q.choices[userAnsLetter]) ? q.choices[userAnsLetter] : '';
-        const userAnsFull = userAnsLetter !== '-' ? `${userAnsLetter}: ${userAnsText}` : 'ไม่ได้ตอบ';
-        
-        const correctLetter = r.correct || '-';
-        const correctText = (q && q.choices && q.choices[correctLetter]) ? q.choices[correctLetter] : '';
-        const correctFull = `${correctLetter}: ${correctText}`;
-        
-        const icon = r.isCorrect ? '✅' : '❌';
-        const userValClass = r.isCorrect ? 'val-correct' : 'val-wrong';
-
-        resHtml += `
-          <div class="ans-card ${r.isCorrect ? 'correct' : 'wrong'}">
-            <div class="ans-header">
-              <div class="ans-icon">${icon}</div>
-              <div class="ans-q-text">ข้อ ${i+1}: ${qText}</div>
-            </div>
-            <div class="ans-row">
-              <div class="ans-lbl">คุณตอบ:</div>
-              <div class="ans-val ${userValClass}">${userAnsFull}</div>
-            </div>
-            <div class="ans-row">
-              <div class="ans-lbl">เฉลย:</div>
-              <div class="ans-val val-correct">${correctFull}</div>
-            </div>
-          </div>
-        `;
-      });
-      document.getElementById('r-list').innerHTML = resHtml;
-      
-      document.getElementById('ov-load').classList.add('hidden');
-      document.getElementById('ui-exam').style.display = 'none';
-      document.getElementById('ui-result').classList.remove('hidden');
-    } else { throw new Error(res.message); }
-  } catch(e) {
-    submitted = false;
-    document.getElementById('ov-load').classList.add('hidden');
-    customAlert(e.message, 'ส่งรายงานไม่สำเร็จ', '❌');
-  }
-}
-
-async function callAPI(method, params) {
-  let url = GAS_URL, opts = { method: 'POST', headers: {'Content-Type':'text/plain'}, body: JSON.stringify(params) };
-  if(method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts = {method:'GET'}; }
-  const resp = await fetch(url, opts);
-  return await resp.json();
-}
-
-init();
-</script>
-</body>
-</html>
+init();</script></body></html>

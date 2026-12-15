@@ -173,6 +173,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg-color); color: v
   </div>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-qTXoc8Mw';   // << LIFF ID ของเกมเศรษฐี
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -195,7 +196,7 @@ let usedSwitch = false;
 function showModal(msg, title="แจ้งเตือน", icon="⚠️", isConfirm=false, confirmCb=null) {
   document.getElementById('ca-icon').textContent = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   if(isConfirm) {
     document.getElementById('ca-btn-group').innerHTML = `
       <button class="ca-btn ca-btn-cancel" onclick="document.getElementById('custom-alert').classList.remove('active')">ยกเลิก</button>
@@ -213,22 +214,26 @@ function showScreen(id) {
   document.getElementById(id).classList.remove('hidden');
 }
 
+
+let secureRound=null,secureBusy=false;
+async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'game'});allQs=secureRound.questions;}
+async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
+async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
+async function securePay(){return callAPI('POST',{action:'submit_game_score',roundToken:secureRound.roundToken});}
+function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
+
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
     userId = (await liff.getProfile()).userId;
-    const data = await callAPI('GET', { action:'get_questions', userId: userId });
-    
-    if (data.status === 'error') throw new Error(data.message);
-    allQs = data.questions || [];
-    if (allQs.length < 15) throw new Error(`ข้อสอบในระบบมีไม่พอ (มี ${allQs.length} ข้อ / ต้องการ 15 ข้อ)`);
+    allQs = []; // Questions are obtained only when a server round starts.
 
     document.getElementById('ov-load').classList.add('hidden');
     showScreen('start-ui');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:#ff5252; margin-top:10px;">${e.message}</p>`;
+    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:#ff5252; margin-top:10px;">${UnitSchool.escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -242,8 +247,9 @@ function resetGame() {
   showScreen('start-ui');
 }
 
-function startGame() {
-  gameQs = [...allQs].sort(() => Math.random() - 0.5).slice(0, 15);
+async function startGame() {
+  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
+  gameQs = [...allQs];
   showScreen('game-ui');
   loadQuestion();
 }
@@ -265,7 +271,7 @@ function loadQuestion() {
   });
 }
 
-function selectAnswer(ans) {
+async function selectAnswer(ans) {
   if (isAnswerLocked) return;
   isAnswerLocked = true;
   
@@ -273,9 +279,11 @@ function selectAnswer(ans) {
   const btn = document.getElementById(`c-${ans}`);
   btn.classList.add('selected');
   
-  // [FIX BUG]: Check with actual correctAnswer
+  let result;try{result=await secureAnswer(q,ans);}catch(e){isAnswerLocked=false;secureError(e);return;}
+  q.correctAnswer=result.correctAnswer;
+  // server feedback
   setTimeout(() => {
-    if (ans === q.correctAnswer) {
+    if (result.correct) {
       btn.classList.replace('selected', 'correct');
       setTimeout(() => { handleCorrect(); }, 1200);
     } else {
@@ -317,64 +325,15 @@ function endGame(prizeIndex, title, icon) {
   const prizeText = PRIZES[prizeIndex];
   document.getElementById('end-prize').textContent = `฿ ${prizeText}`;
   
-  if (prizeIndex > 0) {
-    callAPI('POST', { action: 'submit_game_score', userId: userId, prizeIndex: prizeIndex, prizeText: prizeText });
+  if (secureRound) {
+    securePay().catch(secureError);
   }
 }
 
 // === Lifelines ===
-function use5050() {
-  if (used50 || isAnswerLocked) return;
-  showModal("ขอใช้สิทธิ์ตัด 2 ตัวเลือกที่ผิดทิ้ง?", "ตัวช่วย 50:50", "✂️", true, () => {
-    used50 = true;
-    document.getElementById('ll-50').classList.add('used');
-    const q = gameQs[currentLvl - 1];
-    let wrongKeys = ['A','B','C','D'].filter(k => k !== q.correctAnswer);
-    wrongKeys = wrongKeys.sort(() => Math.random() - 0.5).slice(0, 2);
-    wrongKeys.forEach(k => { document.getElementById(`c-${k}`).classList.add('hidden-choice'); });
-  });
-}
-
-function usePhone() {
-  if (usedPhone || isAnswerLocked) return;
-  showModal("ขอใช้สิทธิ์โทรหาเพื่อน?", "ตัวช่วยโทรศัพท์", "📞", true, () => {
-    usedPhone = true;
-    document.getElementById('ll-phone').classList.add('used');
-    
-    document.getElementById('ov-load').classList.remove('hidden');
-    document.querySelector('.spinner').style.display = 'none';
-    document.querySelector('#ov-load div:last-child').textContent = '📞 กำลังต่อสาย...';
-    
-    setTimeout(() => {
-      document.getElementById('ov-load').classList.add('hidden');
-      document.querySelector('.spinner').style.display = 'block';
-      const q = gameQs[currentLvl - 1];
-      const isCorrect = Math.random() > 0.15; // 85% accuracy
-      let ans = q.correctAnswer;
-      if (!isCorrect) {
-        let wrongKeys = ['A','B','C','D'].filter(k => k !== q.correctAnswer && !document.getElementById(`c-${k}`).classList.contains('hidden-choice'));
-        if (wrongKeys.length > 0) ans = wrongKeys[Math.floor(Math.random() * wrongKeys.length)];
-      }
-      showModal(`เพื่อนของคุณบอกว่า:<br><br><b style="color:var(--gold); font-size:18px;">"คิดว่าน่าจะเป็นข้อ ${ans} นะ"</b>`, 'เพื่อนสายตรง', '📞');
-    }, 2000);
-  });
-}
-
-function useSwitch() {
-  if (usedSwitch || isAnswerLocked) return;
-  showModal("ขอเปลี่ยนคำถามในระดับเดียวกัน?", "เปลี่ยนคำถาม", "🔄", true, () => {
-    usedSwitch = true;
-    document.getElementById('ll-switch').classList.add('used');
-    const newQ = allQs.filter(q => !gameQs.includes(q)).sort(() => Math.random() - 0.5)[0];
-    if (newQ) {
-      gameQs[currentLvl - 1] = newQ;
-      loadQuestion();
-    } else {
-      showModal("คลังข้อสอบไม่มีข้อเหลือแล้ว!", "ล้มเหลว", "❌");
-    }
-  });
-}
-
+async function use5050(){if(used50||isAnswerLocked)return;isAnswerLocked=true;try{const r=await secureHint('50');used50=true;document.getElementById('ll-50').classList.add('used');r.remove.forEach(k=>document.getElementById('c-'+k).classList.add('hidden-choice'));}catch(e){secureError(e);}finally{isAnswerLocked=false;}}
+async function usePhone(){if(usedPhone||isAnswerLocked)return;isAnswerLocked=true;try{const r=await secureHint('phone');usedPhone=true;document.getElementById('ll-phone').classList.add('used');showModal('เพื่อนแนะนำข้อ '+r.answer,'เพื่อนสายตรง','📞');}catch(e){secureError(e);}finally{isAnswerLocked=false;}}
+async function useSwitch(){if(usedSwitch||isAnswerLocked)return;isAnswerLocked=true;try{await secureHint('switch');usedSwitch=true;document.getElementById('ll-switch').classList.add('used');gameQs[currentLvl-1]=secureRound.question;loadQuestion();}catch(e){secureError(e);}finally{isAnswerLocked=false;}}
 // === Leaderboard ===
 async function showLeaderboard() {
   showScreen('lb-ui');
@@ -412,10 +371,10 @@ async function loadLeaderboardData() {
           <div class="lb-item">
             <div class="lb-rank">${medal}</div>
             <div style="flex:1;">
-              <div style="${isMe}">${e.fullName}</div>
-              <div style="font-size:11px; color:var(--text-muted);">${e.rank} ${e.position}</div>
+              <div style="${isMe}">${UnitSchool.escapeHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:var(--text-muted);">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
             </div>
-            <div class="lb-prize">฿${e.prizeText}</div>
+            <div class="lb-prize">฿${UnitSchool.escapeHtml(e.prizeText)}</div>
           </div>
         `;
       });
@@ -427,15 +386,9 @@ async function loadLeaderboardData() {
   }
 }
 
-async function callAPI(method, params, timeoutMs=30000) {
-  const ctrl = new AbortController(); const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts); clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
-  } catch(e) { clearTimeout(tid); throw e; }
+async function callAPI(method,params,timeoutMs=30000) {
+ const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
+ if(r.status==='error') throw new Error(r.message);return r;
 }
 
 init();

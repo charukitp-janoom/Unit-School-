@@ -55,6 +55,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); overflow: hidd
 .reveal-wrong { background: #ff3355; color: #fff; }
 .points-text { font-size: 20px; font-weight: 800; margin-top: 10px; background: rgba(0,0,0,0.2); padding: 5px 15px; border-radius: 20px;}
 </style>
+<script src="unit-school-client.js"></script>
 </head>
 <body>
 
@@ -141,7 +142,7 @@ async function init() {
     fetchStateOnce(); 
     startPolling();
   } catch(e) {
-    document.getElementById('screen-loading').innerHTML = `<h2 style="color:#ff3355">ผิดพลาด</h2><p>${e.message}</p>`;
+    document.getElementById('screen-loading').textContent = e.message;
   }
 }
 
@@ -181,6 +182,7 @@ function startPolling() {
 }
 
 function handleStateUpdate(state) {
+  if(!currentState || currentState.roomId!==state.roomId){hasJoinedRoom=false;currentQIndex=-1;isAnswered=false;}
   currentState = state;
   
   if(state.status === 'LOBBY' || state.status === 'SCOREBOARD') {
@@ -189,7 +191,7 @@ function handleStateUpdate(state) {
     
     if(state.status === 'LOBBY' && !hasJoinedRoom) {
        hasJoinedRoom = true;
-       callAPI('POST', { action: 'live_join_room', userId: userId }).catch(e => hasJoinedRoom = false);
+       callAPI('POST', { action: 'live_join_room', roomId: state.roomId }).catch(e => {hasJoinedRoom=false;});
     } else if (state.status === 'SCOREBOARD') {
        hasJoinedRoom = false; 
     }
@@ -198,7 +200,7 @@ function handleStateUpdate(state) {
     if(currentQIndex !== state.currentQIndex) {
        currentQIndex = state.currentQIndex;
        isAnswered = false;
-       questionStartTime = Date.now();
+       questionStartTime = Number(state.questionStartedAt);
     }
     
     if(!isAnswered) {
@@ -235,7 +237,6 @@ async function submitAnswer(colorIndex) {
   // ⚡ สลับไปหน้า "ส่งคำตอบแล้ว" ทันทีที่นิ้วแตะ เพื่อให้ผู้ใช้รู้สึกว่าระบบตอบสนองทันที
   showScreen('screen-wait'); 
   
-  const timeTaken = Date.now() - questionStartTime;
   const q = currentState.question;
   let selectedKey = '';
   
@@ -249,10 +250,9 @@ async function submitAnswer(colorIndex) {
   try {
     const res = await callAPI('POST', {
        action: 'live_submit_answer',
-       userId: userId,
+       roomId: currentState.roomId,
        qIndex: currentState.currentQIndex,
-       answer: selectedKey,
-       timeTaken: timeTaken
+       answer: selectedKey
     });
     
     if(res.status === 'ok') {
@@ -269,12 +269,7 @@ async function submitAnswer(colorIndex) {
   }
 }
 
-async function callAPI(method, params) {
-  let url = GAS_URL, opts = { method: 'POST', headers: {'Content-Type':'text/plain'}, body: JSON.stringify(params) };
-  if(method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts = {method:'GET'}; }
-  const resp = await fetch(url, opts);
-  return await resp.json();
-}
+async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
 
 init();
 </script>

@@ -166,6 +166,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <button class="btn" style="margin-top: auto;" onclick="closeLeaderboard()">← ย้อนกลับ</button>
 </div>
 
+<script src="unit-school-client.js"></script>
 <script>
 const LIFF_ID = '2009717287-TPwZKTKt'; // << [ใส่ LIFF ID ของหน้ากู้ระเบิด]
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
@@ -184,9 +185,17 @@ let startTime = 0;
 let timerInterval = null;
 
 function customAlert(msg) {
-  document.getElementById('ca-msg').innerHTML = msg;
+  document.getElementById('ca-msg').textContent = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
+
+
+let secureRound=null,secureBusy=false;
+async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'codebreaker'});allQs=secureRound.questions;}
+async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
+async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
+async function securePay(){return callAPI('POST',{action:'submit_codebreaker_score',roundToken:secureRound.roundToken});}
+function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
 
 async function init() {
   try {
@@ -194,16 +203,12 @@ async function init() {
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
     userId = (await liff.getProfile()).userId;
-    const data = await callAPI('GET', { action:'get_questions', userId: userId });
-    
-    if (data.status === 'error') throw new Error(data.message);
-    allQs = data.questions || [];
-    if (allQs.length === 0) throw new Error(`ไม่พบข้อสอบในระบบ`);
+    allQs = []; // Questions are obtained only when a server round starts.
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa;">${e.message}</p>`;
+    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa;">${UnitSchool.escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -216,20 +221,22 @@ function shuffleArray(array) {
   return arr;
 }
 
-function startGame() {
+async function startGame() {
+  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
   document.getElementById('start-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.add('hidden');
   document.getElementById('game-ui').classList.remove('hidden');
   
   score = 0;
   document.getElementById('score').textContent = '0';
-  gamePool = shuffleArray(allQs);
+  gamePool = [...allQs];
   currentQIndex = 0;
   
   loadNextBomb();
 }
 
 function loadNextBomb() {
+  if(secureRound.done){explodeBomb('จบรอบแล้ว');return;}
   isLocked = false;
   wiresCutCount = 0;
 
@@ -237,7 +244,7 @@ function loadNextBomb() {
     gamePool = gamePool.concat(shuffleArray(allQs));
   }
 
-  const q = gamePool[currentQIndex];
+  const q = secureRound.question;
   document.getElementById('q-text').textContent = q.questionText;
   currentCorrectAnswer = (q.correctAnswer || '').toUpperCase();
 
@@ -264,7 +271,7 @@ function loadNextBomb() {
 
 function startTimer() {
   clearInterval(timerInterval);
-  startTime = Date.now();
+  startTime = secureRound.questionDeadline - TIME_LIMIT;
   document.getElementById('timer').style.color = 'var(--red)';
   
   timerInterval = setInterval(() => {
@@ -280,7 +287,7 @@ function startTimer() {
   }, 50);
 }
 
-function cutWire(index) {
+async function cutWire(index) {
   if (isLocked) return;
   
   const row = document.getElementById(`row-${index}`);
@@ -290,7 +297,8 @@ function cutWire(index) {
   const realKey = btn.getAttribute('data-real-key');
   
   // กู้ระเบิดต้องตัดสายที่ผิดทิ้ง ถ้าตัดสายที่ถูกต้องระเบิดจะตู้ม!
-  if (realKey === currentCorrectAnswer) {
+  isLocked=true;let result;try{result=await secureAnswer(secureRound.question,realKey);}catch(e){isLocked=false;secureError(e);return;}isLocked=false;
+  if (!result.correct) {
     row.classList.add('cut');
     explodeBomb("คุณเผลอตัดสายที่ถูกต้องไป!");
   } else {
@@ -330,8 +338,8 @@ function explodeBomb(reason) {
     document.getElementById('end-ui').classList.remove('hidden');
     document.getElementById('end-score').textContent = score;
     
-    if (score > 0) {
-      callAPI('POST', { action: 'submit_codebreaker_score', userId: userId, defusedCount: score });
+    if (secureRound) {
+      securePay().catch(secureError);
     }
   }, 1500);
 }
@@ -375,10 +383,10 @@ async function loadLeaderboardData() {
           <div class="lb-item">
             <div style="font-size:16px; font-weight:800; width:30px; color:#aaa;">${medal}</div>
             <div style="flex:1; ${isMe}">
-              <div>${e.fullName}</div>
-              <div style="font-size:11px; color:#666;">${e.rank} ${e.position}</div>
+              <div>${UnitSchool.escapeHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:#666;">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
             </div>
-            <div style="font-size:18px; font-weight:800; color:var(--green); font-family:monospace;">${e.defusedCount}</div>
+            <div style="font-size:18px; font-weight:800; color:var(--green); font-family:monospace;">${UnitSchool.escapeHtml(e.defusedCount)}</div>
           </div>
         `;
       });
@@ -390,16 +398,9 @@ async function loadLeaderboardData() {
   }
 }
 
-async function callAPI(method, params, timeoutMs=20000) {
-  const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
-    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
-    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
-    const resp = await fetch(url, opts); clearTimeout(tid);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
-  } catch(e) { clearTimeout(tid); throw e; }
+async function callAPI(method,params,timeoutMs=30000) {
+ const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
+ if(r.status==='error') throw new Error(r.message);return r;
 }
 
 init();
