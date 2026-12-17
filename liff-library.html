@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>คลังความรู้ | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
+<title>ตำราทหาร | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -114,12 +114,12 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 <!-- Loading Overlay -->
 <div id="ov-load" class="ov">
   <div class="spinner"></div>
-  <div style="font-weight:800; color:var(--text);">กำลังดึงคลังความรู้...</div>
+  <div style="font-weight:800; color:var(--text);">กำลังโหลดตำราทหาร...</div>
 </div>
 
 <!-- Main Header -->
 <div class="header">
-  <div class="header-title">📚 คลังความรู้ดิจิทัล</div>
+  <div class="header-title">📚 ตำราทหาร</div>
   <div class="header-sub">กองพันทหารปืนใหญ่ที่ 5 (ป.5 พัน.5)</div>
 </div>
 
@@ -154,7 +154,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 <!-- PDF and websites stay on this LIFF page when the source permits embedding. -->
 <div id="modal-pdf" class="modal-pdf-bg hidden" role="dialog" aria-modal="true" aria-label="สื่อความรู้">
   <div class="pdf-toolbar">
-    <button id="close-pdf-btn" type="button" aria-label="กลับไปคลังความรู้">← กลับ</button>
+    <button id="close-pdf-btn" type="button" aria-label="กลับไปหน้าตำราทหาร">← กลับ</button>
     <div id="pdf-title" class="pdf-title">เอกสาร PDF</div>
     <button id="open-pdf-in-line-btn" type="button">เปิดใน LINE</button>
   </div>
@@ -167,7 +167,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
    CONFIG — เปลี่ยนเฉพาะ 2 บรรทัดนี้
    ════════════════════════════════════════════════════════ */
 const LIFF_ID = '2009717287-o7MWqsbp';
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKKawrK__-fSv-6z_GVziGlx0FIlZax-bkOirlxeecBjJqFlKB0lc26t5pifqqVP5Wvw/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzR6-dmle_uWCU7gHwKcaLCg1SvXFOHv461oHSfFNUDNBL3kgKh2e5xqBjP6sZ5rozi/exec';
 
 /* ════════════════════════════════════════════════════════
    STATE
@@ -210,6 +210,9 @@ async function fetchData() {
   try {
     const data = await callAPI('GET', { action: 'get_library_data' });
     if (data.status === 'error') throw new Error(data.message);
+    if (data.source !== 'unit-library' || !Array.isArray(data.materials)) {
+      throw new Error('Web App ยังไม่ยืนยันว่าอ่านแท็บ Library ของหน่วย กรุณาแจ้งผู้ดูแลระบบ');
+    }
 
     allMaterials = (data.materials || []).map((m, i) => ({
       // [FIX] สร้าง stable id จาก index ถ้า backend ไม่ส่ง id มา
@@ -326,7 +329,10 @@ function openMaterial(url, type, title) {
     return;
   }
 
-  if (type === 'PDF') {
+  const source = new URL(url);
+  if (source.hostname === 'docs.google.com' && /^\/document\/d\//.test(source.pathname)) {
+    liff.openWindow({ url, external: false });
+  } else if (type === 'PDF') {
     openEmbeddedMaterial(url, title, true);
   } else if (type === 'VIDEO') {
     const embedUrl = toEmbedUrl(url);
@@ -347,7 +353,12 @@ function pdfEmbedUrl(url) {
   if (u.hostname === 'drive.google.com') {
     const match = u.pathname.match(/^\/file\/d\/([^/]+)/);
     const id = match ? match[1] : u.searchParams.get('id');
-    if (id && /^[\w-]+$/.test(id)) return `https://drive.google.com/file/d/${id}/preview`;
+    if (id && /^[\w-]+$/.test(id)) {
+      const preview = new URL(`https://drive.google.com/file/d/${id}/preview`);
+      const resourceKey = u.searchParams.get('resourcekey');
+      if (resourceKey) preview.searchParams.set('resourcekey', resourceKey);
+      return preview.href;
+    }
   }
   return url;
 }
