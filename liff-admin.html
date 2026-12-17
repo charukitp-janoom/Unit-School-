@@ -61,9 +61,12 @@ select.form-control { cursor: pointer; }
 .tab-content.active { display: flex; }
 
 /* Sub Tabs */
-.sub-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; }
-.sub-tabs::-webkit-scrollbar { display: none; }
-.sub-tab { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer; white-space: nowrap; transition: 0.2s; user-select: none; }
+.subject-toolbar { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sub-tabs { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; padding: 3px 3px 8px; margin-bottom: 4px; scrollbar-width: thin; }
+.sub-tabs.is-expanded { flex-wrap: wrap; overflow: visible; }
+.sub-tab { flex: 0 0 auto; padding: 6px 14px; border-radius: 20px; font: 700 13px 'Sarabun', sans-serif; background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer; white-space: nowrap; transition: 0.2s; }
+.sub-tabs.is-expanded .sub-tab { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.sub-tab:focus-visible { outline: 2px solid var(--secondary); outline-offset: 1px; }
 .sub-tab.active { background: rgba(82,99,59,0.15); border-color: var(--primary); color: var(--primary-text); }
 
 /* Cards */
@@ -192,7 +195,16 @@ select.form-control { cursor: pointer; }
         <button class="btn btn-primary btn-sm" onclick="openQuestionModal()">+ เพิ่มข้อ</button>
       </div>
     </div>
-    <div class="sub-tabs" id="q-sub-tabs"></div>
+    <div class="hidden" id="q-subject-picker">
+      <div class="subject-toolbar">
+        <div id="q-subject-arrows">
+          <button type="button" class="btn btn-secondary btn-sm" id="q-subject-prev" aria-label="เลื่อนรายวิชาไปทางซ้าย" aria-controls="q-sub-tabs">←</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="q-subject-next" aria-label="เลื่อนรายวิชาไปทางขวา" aria-controls="q-sub-tabs">→</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="q-subject-expand" aria-expanded="false" aria-controls="q-sub-tabs">แสดงทุกวิชา</button>
+      </div>
+      <div class="sub-tabs" id="q-sub-tabs" role="group" aria-label="ตัวกรองข้อสอบตามวิชา"></div>
+    </div>
     <div id="q-subject-control" class="hidden" style="background:var(--surface); padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:10px;"></div>
     <div id="list-questions" class="flex flex-col gap-2"></div>
   </div>
@@ -739,13 +751,30 @@ function renderMembers() {
 }
 
 /* ─── Questions ─── */
+const questionTabs = document.getElementById('q-sub-tabs');
+document.getElementById('q-subject-prev').addEventListener('click', () => {
+  questionTabs.scrollBy({ left: -questionTabs.clientWidth * 0.75, behavior: 'smooth' });
+});
+document.getElementById('q-subject-next').addEventListener('click', () => {
+  questionTabs.scrollBy({ left: questionTabs.clientWidth * 0.75, behavior: 'smooth' });
+});
+document.getElementById('q-subject-expand').addEventListener('click', event => {
+  const expanded = questionTabs.classList.toggle('is-expanded');
+  event.currentTarget.setAttribute('aria-expanded', String(expanded));
+  event.currentTarget.textContent = expanded ? 'ย่อรายวิชา' : 'แสดงทุกวิชา';
+  document.getElementById('q-subject-arrows').classList.toggle('hidden', expanded);
+  if (!expanded) questionTabs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
+
 function renderQuestions() {
   const list     = document.getElementById('list-questions');
-  const subTabs  = document.getElementById('q-sub-tabs');
   const subjCtrl = document.getElementById('q-subject-control');
-  list.innerHTML = ''; subTabs.innerHTML = ''; subjCtrl.innerHTML = '';
+  const scrollLeft = questionTabs.scrollLeft;
+  const restoreFocus = questionTabs.contains(document.activeElement);
+  list.innerHTML = ''; questionTabs.innerHTML = ''; subjCtrl.innerHTML = '';
 
   const qs = appData.questions || [];
+  document.getElementById('q-subject-picker').classList.toggle('hidden', qs.length === 0);
   if (!qs.length) {
     list.innerHTML = '<div class="text-center text-muted">ยังไม่มีข้อสอบ</div>';
     subjCtrl.classList.add('hidden');
@@ -757,21 +786,21 @@ function renderQuestions() {
     activeQuestionSubject = 'ALL';
   }
 
-  // Sub-tabs — ใช้ createElement
-  const allTab     = document.createElement('div');
-  allTab.className = `sub-tab${activeQuestionSubject === 'ALL' ? ' active' : ''}`;
-  allTab.textContent = `ทั้งหมด (${qs.length})`;
-  allTab.addEventListener('click', () => { activeQuestionSubject = 'ALL'; renderQuestions(); });
-  subTabs.appendChild(allTab);
-
-  categories.forEach(cat => {
-    const count  = qs.filter(q => (q.category || 'ทั่วไป') === cat).length;
-    const tabEl  = document.createElement('div');
-    tabEl.className   = `sub-tab${activeQuestionSubject === cat ? ' active' : ''}`;
-    tabEl.textContent = `${cat} (${count})`;
-    tabEl.addEventListener('click', () => { activeQuestionSubject = cat; renderQuestions(); });
-    subTabs.appendChild(tabEl);
+  const choices = [['ALL', `ทั้งหมด (${qs.length})`], ...categories.map(category => [
+    category, `${category} (${qs.filter(q => (q.category || 'ทั่วไป') === category).length})`
+  ])];
+  choices.forEach(([category, label]) => {
+    const button = document.createElement('button');
+    const selected = activeQuestionSubject === category;
+    button.type = 'button';
+    button.className = selected ? 'sub-tab active' : 'sub-tab';
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(selected));
+    button.addEventListener('click', () => { activeQuestionSubject = category; renderQuestions(); });
+    questionTabs.appendChild(button);
   });
+  questionTabs.scrollLeft = scrollLeft;
+  if (restoreFocus) questionTabs.querySelector('.active')?.focus({ preventScroll: true });
 
   // Subject control (toggle active)
   if (activeQuestionSubject === 'ALL') {
