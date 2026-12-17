@@ -3,179 +3,479 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>คำสั่งประจำวัน (Quests)</title>
+<title>ภารกิจประจำวัน | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&family=IBM+Plex+Mono:wght@700&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Tactical Theme */
-  --primary: #2e7d32; 
-  --primary-dark: #1b5e20;
-  --secondary: #ffca28;
-  --bg: #050505; --surface: #121212; --surf2: #1e1e1e;
-  --border: #333333; --text: #e0e0e0; --muted: #888888;
-  --success: #388e3c; --danger: #d32f2f;
+  --primary: #2563eb; --secondary: #f59e0b;
+  --bg: #0f1322; --surface: #161c36; --surf2: #1e2647;
+  --border: #2a3558; --text: #e8ecf8; --muted: #6e7aa0;
+  --green: #00c853; --danger: #ef4444;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; padding: 20px; }
 
-/* Grid Background */
-.bg-grid { position: fixed; inset: 0; background-image: linear-gradient(rgba(255, 202, 40, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 202, 40, 0.05) 1px, transparent 1px); background-size: 20px 20px; z-index: -1;}
-
-.top-bar { background: var(--surface); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; box-shadow: 0 4px 15px rgba(0,0,0,0.5);}
-.t-app { font-weight: 800; font-size: 16px; color: var(--secondary); display: flex; align-items: center; gap: 6px; text-transform: uppercase;}
-.t-coin { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 700; color: var(--secondary); background: rgba(255,202,40,0.1); border: 1px solid rgba(255,202,40,0.3); padding: 4px 12px; border-radius: 20px;}
-
-.main-area { flex: 1; padding: 20px; overflow-y: auto; max-width: 600px; margin: 0 auto; width: 100%;}
-.header-box { text-align: center; margin-bottom: 24px; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);}
-.title { font-size: 24px; font-weight: 800; color: var(--text); margin-bottom: 5px; text-transform: uppercase;}
-.subtitle { font-size: 14px; color: var(--muted); }
-
-/* Quest Cards */
-.quest-list { display: flex; flex-direction: column; gap: 16px; }
-.quest-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: 0.2s; position: relative; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.4);}
-.quest-card.completed { border-color: var(--success); background: rgba(56,142,60,0.05); }
-.quest-card.claimed { opacity: 0.6; filter: grayscale(50%); pointer-events: none; }
-
-.q-header { display: flex; justify-content: space-between; align-items: flex-start; }
-.q-title { font-size: 16px; font-weight: 700; color: var(--text); }
-.q-reward { font-family: 'IBM Plex Mono'; font-weight: 800; color: var(--secondary); background: rgba(255,202,40,0.1); padding: 4px 8px; border-radius: 6px; font-size: 13px; border: 1px solid rgba(255,202,40,0.2);}
-
-/* Progress Bar */
-.prog-wrap { display: flex; align-items: center; gap: 12px; }
-.prog-bar { flex: 1; height: 8px; background: var(--surf2); border-radius: 4px; overflow: hidden; border: 1px solid var(--border);}
-.prog-fill { height: 100%; background: var(--primary); transition: width 0.5s ease-out; }
-.quest-card.completed .prog-fill { background: var(--success); }
-.prog-text { font-family: 'IBM Plex Mono'; font-size: 13px; font-weight: 700; color: var(--muted); width: 45px; text-align: right;}
-.quest-card.completed .prog-text { color: var(--success); }
-
-/* Buttons */
-.btn { width: 100%; padding: 12px; border-radius: 8px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; transition: 0.2s; border: none; text-transform: uppercase;}
-.btn:active { transform: scale(0.96); }
-.btn-claim { background: linear-gradient(135deg, var(--secondary), #f57f17); color: #000; box-shadow: 0 4px 15px rgba(255,202,40,0.3); }
-.btn-disabled { background: var(--surf2); color: var(--muted); border: 1px solid var(--border); pointer-events: none; }
-
-/* Custom Modal Alert */
-.ca-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s; backdrop-filter: blur(3px);}
-.ca-ov.active { opacity: 1; pointer-events: auto; }
-.ca-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 320px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-.ca-ov.active .ca-box { transform: scale(1); }
-.ca-icon { font-size: 50px; margin-bottom: 15px; line-height: 1; }
-.ca-title { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 10px; text-transform: uppercase;}
-.ca-msg { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
-.ca-btn { width: 100%; padding: 12px 0; border-radius: 10px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; transition: 0.2s; border: none; background: var(--primary); color: #fff;}
-
-/* Loaders */
-.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
-.spinner { width: 45px; height: 45px; border: 4px solid var(--border); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
+/* ─── Header ─── */
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.title  { font-size: 24px; font-weight: 800; color: var(--text); }
+.header-actions { display: flex; gap: 10px; align-items: center; }
+.coin-box {
+  background: var(--surf2); border: 1px solid var(--border);
+  padding: 8px 16px; border-radius: 20px; font-weight: 800;
+  color: var(--secondary); font-family: 'IBM Plex Mono';
+  display: flex; align-items: center; gap: 6px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+/* [NEW] ปุ่ม refresh เล็กๆ ข้างเหรียญ */
+.refresh-btn {
+  width: 36px; height: 36px; background: var(--surf2);
+  border: 1px solid var(--border); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 16px; transition: 0.2s;
+  user-select: none;
+}
+.refresh-btn:active { transform: scale(0.9) rotate(90deg); }
+.refresh-btn.spinning { animation: spin 0.6s linear; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.hidden { display: none !important; opacity: 0; pointer-events: none; }
-</style>
-<script src="unit-school-client.js"></script>
-</head>
-<body>
-<div class="bg-grid"></div>
 
-<!-- Loading -->
-<div id="ov-load" class="ov">
-  <div class="spinner"></div>
-  <div style="font-weight:700; color:var(--muted);" id="load-msg">กำลังตรวจสอบคำสั่ง...</div>
-</div>
+/* ─── Quest Cards ─── */
+.quest-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 20px; margin-bottom: 16px;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+  /* [FIX] เพิ่ม transition เพื่อให้ update ดูนุ่มนวล */
+  transition: opacity 0.2s;
+}
+.quest-card.loading { opacity: 0.5; pointer-events: none; }
 
-<!-- Custom Alert -->
-<div id="custom-alert" class="ca-ov">
-  <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
-    <button class="ca-btn" onclick="document.getElementById('custom-alert').classList.remove('active')">รับทราบ</button>
-  </div>
-</div>
+.q-title  { font-size: 16px; font-weight: 800; margin-bottom: 5px; }
+.q-reward { font-size: 14px; color: var(--secondary); font-weight: 700; margin-bottom: 15px; }
 
-<div class="top-bar">
-  <div class="t-app">🎯 คำสั่งประจำวัน</div>
-  <div class="t-coin" id="u-coin">🪙 0</div>
-</div>
+.progress-bar {
+  width: 100%; height: 8px; background: var(--surf2);
+  border-radius: 10px; overflow: hidden;
+  margin-bottom: 10px; position: relative;
+}
+.progress-fill { height: 100%; background: var(--primary); border-radius: 10px; transition: width 0.4s ease; }
+.progress-text { font-size: 12px; color: var(--muted); text-align: right; }
 
-<div class="main-area">
-  <div class="header-box">
-    <div style="font-size:50px; margin-bottom:10px;">📋</div>
-    <div class="title">ภารกิจฝึกฝนประจำวัน</div>
-    <div class="subtitle">ทำภารกิจให้สำเร็จเพื่อรับ "เหรียญ PX"<br>รีเซ็ตคำสั่งใหม่ทุกวันเวลา 00:00 น.</div>
-  </div>
+/* ─── Buttons ─── */
+.btn {
+  width: 100%; padding: 14px; border-radius: 10px;
+  font-size: 16px; font-weight: 800; font-family: 'Sarabun';
+  cursor: pointer; transition: 0.2s; border: none; margin-top: 15px;
+  touch-action: manipulation; user-select: none;
+}
+.btn:active:not(:disabled) { transform: scale(0.96); }
+.btn-primary  { background: var(--primary); color: #fff; }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-disabled { background: var(--surf2); color: var(--muted); pointer-events: none; border: 1px solid var(--border); }
+.btn-success  { background: rgba(0,200,83,0.1); color: var(--green); border: 1px solid rgba(0,200,83,0.3); pointer-events: none; }
 
-  <div class="quest-list" id="q-list">
-    <!-- Quests will be rendered here -->
-  </div>
-  
-  <button class="btn" style="background:transparent; border:1px solid var(--border); color:var(--muted); margin-top:24px;" onclick="liff.closeWindow()">← กลับศูนย์บัญชาการ</button>
-</div>
+/* ─── Loading Overlay ─── */
+.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; }
+.hidden { display: none !important; }
+.spinner { width: 50px; height: 50px; border: 4px solid var(--border); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
 
-<script>
-const LIFF_ID = '2009717287-htEMqY79'; // << [ใส่ LIFF ID ของหน้าภารกิจ]
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
-
-let userId = '';
-
-function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
-  document.getElementById('ca-icon').textContent = icon;
-  document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
-  document.getElementById('custom-alert').classList.add('active');
+/* [NEW] Claim progress overlay (เล็กกว่า full overlay) */
+.claim-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  z-index: 5000; display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(2px);
+}
+.claim-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 24px 32px; text-align: center;
 }
 
+/* ─── Custom Modal ─── */
+.modal-ov {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  z-index: 10000; display: flex; align-items: center;
+  justify-content: center; padding: 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.modal-ov.active { opacity: 1; pointer-events: auto; }
+.modal-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 24px; padding: 32px 24px; width: 100%;
+  max-width: 320px; text-align: center;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  transform: scale(0.9); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.modal-ov.active .modal-box { transform: scale(1); }
+.modal-icon  { font-size: 60px; margin-bottom: 15px; line-height: 1; }
+.modal-title { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 10px; }
+.modal-msg   { font-size: 15px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+.modal-btn-group { display: flex; gap: 12px; justify-content: center; }
+.modal-btn {
+  flex: 1; padding: 14px 0; border-radius: 12px;
+  font-size: 16px; font-weight: 800; font-family: 'Sarabun';
+  cursor: pointer; transition: 0.2s; border: none;
+}
+.modal-btn-confirm { background: var(--primary); color: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+.modal-btn:active { transform: scale(0.96); }
+
+/* ─── Empty / Error State ─── */
+.empty-state {
+  text-align: center; padding: 60px 20px; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.empty-state-icon { font-size: 48px; }
+</style>
+</head>
+<body>
+
+<!-- Full Loading Overlay -->
+<div id="ov-load" class="ov">
+  <div class="spinner"></div>
+  <div style="font-weight:800;">กำลังโหลดภารกิจ...</div>
+</div>
+
+<!-- Claim Progress Overlay -->
+<div id="claim-overlay" class="claim-overlay hidden">
+  <div class="claim-box">
+    <div class="spinner" style="margin:0 auto 12px;"></div>
+    <div style="font-weight:800; font-size:15px;">กำลังรับรางวัล...</div>
+  </div>
+</div>
+
+<!-- Custom Modal -->
+<div id="custom-modal" class="modal-ov" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div id="modal-icon"  class="modal-icon">✅</div>
+    <div id="modal-title" class="modal-title">สำเร็จ</div>
+    <div id="modal-msg"   class="modal-msg">ข้อความ</div>
+    <div id="modal-btn-group" class="modal-btn-group"></div>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="header">
+  <div><div class="title">🎯 ภารกิจประจำวัน</div><div style="font-size:12px; color:var(--muted);">ป.5 พัน.5</div></div>
+  <div class="header-actions">
+    <!-- [NEW] ปุ่ม refresh -->
+    <div class="refresh-btn" id="refresh-btn" onclick="refreshQuests()" title="รีเฟรช">🔄</div>
+    <div class="coin-box">🪙 <span id="u-coin">0</span></div>
+  </div>
+</div>
+
+<div id="quest-list">
+  <!-- Rendered by JS -->
+</div>
+
+<button
+  class="btn"
+  style="background:transparent; border:1px solid var(--border); color:var(--muted); margin-top:20px;"
+  onclick="liff.closeWindow()">
+  ← กลับสู่หน้าหลัก
+</button>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   CONFIG
+   ════════════════════════════════════════════════════════ */
+const LIFF_ID = '2009717287-htEMqY79';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKKawrK__-fSv-6z_GVziGlx0FIlZax-bkOirlxeecBjJqFlKB0lc26t5pifqqVP5Wvw/exec';
+
+/* ════════════════════════════════════════════════════════
+   STATE
+   ════════════════════════════════════════════════════════ */
+let userId    = '';
+let isClaiming = false; // [FIX] global lock กัน double-click ทุกปุ่ม claim
+
+/* ════════════════════════════════════════════════════════
+   MODAL HELPERS
+   ════════════════════════════════════════════════════════ */
+function showModal(icon, title, msg) {
+  document.getElementById('modal-icon').textContent  = icon;
+  document.getElementById('modal-title').textContent = title;
+  // ใช้ textContent แทน innerHTML เพื่อกัน XSS จาก msg ที่มาจาก API
+  document.getElementById('modal-msg').textContent   = msg;
+  document.getElementById('modal-btn-group').innerHTML =
+    `<button class="modal-btn modal-btn-confirm" onclick="closeModal()">ตกลง</button>`;
+  document.getElementById('custom-modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('custom-modal').classList.remove('active');
+}
+
+/* ════════════════════════════════════════════════════════
+   INIT
+   ════════════════════════════════════════════════════════ */
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
-    
+
     userId = (await liff.getProfile()).userId;
-    await loadQuests();
-    
-  } catch(e) {
-    document.getElementById('ov-load').textContent = e.message;
-  }
-}
 
-async function loadQuests() {
-  document.getElementById('ov-load').classList.remove('hidden');
-  try {
-    const res = await callAPI('GET', { action: 'get_quests', userId: userId });
-    if (res.status !== 'ok') throw new Error(res.message);
-    
-    document.getElementById('u-coin').textContent = `🪙 ${res.balance || 0}`;
-    renderQuests(res.quests || []);
-    
-    document.getElementById('ov-load').classList.add('hidden');
-  } catch(e) {
-    document.getElementById('ov-load').classList.add('hidden');
-    customAlert(e.message, 'การเชื่อมต่อล้มเหลว', '📡');
-  }
-}
+    // [FIX] โหลด config + quests พร้อมกันด้วย Promise.all ลด latency
+    const [configRes, questsRes] = await Promise.allSettled([
+      callAPI('GET', { action: 'get_config' }),
+      callAPI('GET', { action: 'get_quests', userId }),
+    ]);
 
-function renderQuests(quests) {const list=document.getElementById('q-list');list.replaceChildren();const el=UnitSchool.element;if(!quests.length)list.append(el('p','','ไม่มีคำสั่งในวันนี้'));quests.forEach(q=>{const card=el('div','quest-card'+(q.isClaimed?' claimed':q.isCompleted?' completed':'')),bar=el('div','prog-bar'),fill=el('div','prog-fill');const pct=Number(q.target)>0?Math.min(100,Math.max(0,Number(q.current)/Number(q.target)*100)):0;fill.style.width=(Number.isFinite(pct)?pct:0)+'%';bar.append(fill);const btn=el('button','btn btn-claim',q.isClaimed?'รับรางวัลแล้ว':q.isCompleted?'🎁 รับรางวัล':'ยังไม่สำเร็จ');btn.disabled=!!q.isClaimed||!q.isCompleted;btn.addEventListener('click',()=>claimQuest(q.id));card.append(el('div','q-title',q.title),el('div','q-reward','+'+q.reward),bar,el('div','prog-text',q.current+'/'+q.target),btn);list.append(card)});}
-
-async function claimQuest(questId) {
-  document.getElementById('ov-load').classList.remove('hidden');
-  document.getElementById('load-msg').textContent = 'กำลังขอเบิกรางวัล...';
-  try {
-    const res = await callAPI('POST', { action: 'claim_quest', userId: userId, questId: questId });
-    if(res.status === 'ok') {
-      customAlert(res.message, 'เบิกรางวัลสำเร็จ', '✅');
-      await loadQuests(); // โหลดข้อมูลใหม่เพื่ออัปเดตปุ่มและยอดเงิน
-    } else {
-      throw new Error(res.message);
+    // Apply config ถ้าสำเร็จ
+    if (configRes.status === 'fulfilled' && configRes.value.status === 'ok') {
+      applyConfig(configRes.value.config);
     }
-  } catch(e) {
+
+    // Render quests
+    if (questsRes.status === 'fulfilled' && questsRes.value.status === 'ok') {
+      const res = questsRes.value;
+      updateCoinDisplay(res.balance ?? 0);
+      renderQuests(res.quests || []);
+    } else {
+      const errMsg = questsRes.status === 'rejected'
+        ? questsRes.reason?.message
+        : questsRes.value?.message;
+      showQuestError(errMsg || 'โหลดภารกิจล้มเหลว');
+    }
+
     document.getElementById('ov-load').classList.add('hidden');
-    customAlert(e.message, 'ผิดพลาด', '❌');
+  } catch (e) {
+    document.getElementById('ov-load').classList.add('hidden');
+    showModal('❌', 'เริ่มต้นระบบล้มเหลว', e.message);
   }
 }
 
-async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
+function applyConfig(c) {
+  if (!c) return;
+  if (c.colorPrimary)   document.documentElement.style.setProperty('--primary',   c.colorPrimary);
+  if (c.colorSecondary) document.documentElement.style.setProperty('--secondary', c.colorSecondary);
+}
 
+/* ════════════════════════════════════════════════════════
+   LOAD & REFRESH QUESTS
+   ════════════════════════════════════════════════════════ */
+async function loadQuests(showOverlay = false) {
+  if (showOverlay) document.getElementById('ov-load').classList.remove('hidden');
+  try {
+    const res = await callAPI('GET', { action: 'get_quests', userId });
+    if (res.status === 'ok') {
+      updateCoinDisplay(res.balance ?? 0);
+      renderQuests(res.quests || []);
+    } else {
+      showQuestError(res.message || 'ไม่สามารถโหลดภารกิจได้');
+    }
+  } catch (e) {
+    showQuestError('การเชื่อมต่อขัดข้อง: ' + e.message);
+  } finally {
+    if (showOverlay) document.getElementById('ov-load').classList.add('hidden');
+  }
+}
+
+/** [NEW] ปุ่ม refresh บน header */
+async function refreshQuests() {
+  if (isClaiming) return; // ห้าม refresh ระหว่าง claim
+
+  const btn = document.getElementById('refresh-btn');
+  btn.classList.add('spinning');
+  btn.style.pointerEvents = 'none';
+
+  await loadQuests(false);
+
+  setTimeout(() => {
+    btn.classList.remove('spinning');
+    btn.style.pointerEvents = '';
+  }, 600);
+}
+
+/* ════════════════════════════════════════════════════════
+   RENDER
+   ════════════════════════════════════════════════════════ */
+function updateCoinDisplay(balance) {
+  document.getElementById('u-coin').textContent = Number(balance).toLocaleString('th-TH');
+}
+
+function renderQuests(quests) {
+  const list = document.getElementById('quest-list');
+
+  if (!quests || quests.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">📭</div>
+        <div style="font-weight:800; font-size:16px;">ยังไม่มีภารกิจในวันนี้</div>
+        <div style="font-size:14px;">กลับมาตรวจสอบพรุ่งนี้นะครับ!</div>
+      </div>
+    `;
+    return;
+  }
+
+  list.innerHTML = quests.map(q => renderQuestCard(q)).join('');
+}
+
+function renderQuestCard(q) {
+  // [FIX] clamp progress ไม่เกิน 100%
+  const pct = Math.min(100, Math.round(((q.current ?? 0) / Math.max(1, q.target ?? 1)) * 100));
+
+  // [FIX] escapeHtml ทุก field ที่มาจาก API
+  const safeTitle    = escapeHtml(q.title    ?? '(ไม่มีชื่อ)');
+  const safeReward   = escapeHtml(String(q.reward ?? 0));
+  const safeCurrent  = escapeHtml(String(q.current ?? 0));
+  const safeTarget   = escapeHtml(String(q.target ?? 0));
+  const safeId       = escapeAttr(String(q.id ?? ''));
+
+  let btnHtml = '';
+  if (q.isClaimed) {
+    btnHtml = `<button class="btn btn-success" disabled>✅ รับรางวัลแล้ว</button>`;
+  } else if (q.isCompleted) {
+    // [FIX] ใช้ data-quest-id บน button แทน id="btn-claim-..." เพื่อ lookup ที่เสถียรกว่า
+    btnHtml = `
+      <button
+        class="btn btn-primary"
+        data-quest-id="${safeId}"
+        onclick="claimQuest(this, '${safeId}')">
+        🎁 กดรับรางวัล
+      </button>`;
+  } else {
+    btnHtml = `<button class="btn btn-disabled" disabled>ยังไม่สำเร็จ (${pct}%)</button>`;
+  }
+
+  return `
+    <div class="quest-card" id="qcard-${safeId}">
+      <div class="q-title">${safeTitle}</div>
+      <div class="q-reward">+${safeReward} Point</div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div class="progress-text">${safeCurrent} / ${safeTarget}</div>
+      ${btnHtml}
+    </div>
+  `;
+}
+
+function showQuestError(msg) {
+  document.getElementById('quest-list').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-state-icon">⚠️</div>
+      <div style="font-weight:800; font-size:16px; color:var(--danger);">โหลดภารกิจไม่สำเร็จ</div>
+      <div style="font-size:14px;">${escapeHtml(msg)}</div>
+      <button class="btn btn-primary" style="width:auto; padding:10px 24px; margin-top:8px;" onclick="loadQuests(true)">🔄 ลองใหม่</button>
+    </div>
+  `;
+}
+
+/* ════════════════════════════════════════════════════════
+   CLAIM QUEST
+   ════════════════════════════════════════════════════════ */
+/**
+ * [FIX] รับ element button ตรงๆ แทนการ lookup ด้วย ID ที่อาจหาย
+ * @param {HTMLElement} btnEl  — ปุ่มที่ถูกกด
+ * @param {string}      qId   — quest id
+ */
+async function claimQuest(btnEl, qId) {
+  // [FIX] Global lock กัน double-click ทุกปุ่มในหน้า
+  if (isClaiming) return;
+  isClaiming = true;
+
+  // Disable ปุ่มทันที + feedback
+  btnEl.disabled    = true;
+  btnEl.textContent = '⏳ กำลังตรวจสอบ...';
+
+  // แสดง claim overlay แทน full loading (ไม่บังหน้าทั้งหมด)
+  document.getElementById('claim-overlay').classList.remove('hidden');
+
+  try {
+    const res = await callAPI('POST', { action: 'claim_quest', userId, questId: qId });
+
+    if (res.status === 'ok') {
+      // อัปเดตยอดเหรียญทันที
+      updateCoinDisplay(res.balance ?? 0);
+
+      // [FIX] Render card ใบนั้นใหม่ทันที ไม่ต้อง reload ทั้งหน้า
+      // ป้องกัน modal แสดงพร้อม re-render ที่รีเซต state
+      updateQuestCard(qId);
+
+      showModal('✅', 'ยอดเยี่ยม!', res.message || 'รับรางวัลสำเร็จ! เหรียญถูกเพิ่มแล้ว');
+    } else {
+      showModal('❌', 'รับรางวัลไม่ได้', res.message || 'กรุณาลองใหม่อีกครั้ง');
+      // คืนสถานะปุ่ม
+      btnEl.disabled    = false;
+      btnEl.textContent = '🎁 กดรับรางวัล';
+    }
+  } catch (e) {
+    showModal('🔌', 'ผิดพลาด', 'การเชื่อมต่อขัดข้อง: ' + e.message);
+    btnEl.disabled    = false;
+    btnEl.textContent = '🎁 กดรับรางวัล';
+  } finally {
+    document.getElementById('claim-overlay').classList.add('hidden');
+    isClaiming = false;
+  }
+}
+
+/**
+ * [FIX] อัปเดตเฉพาะ card ที่ claim แล้ว ไม่ re-render ทั้งหน้า
+ * เพื่อป้องกัน modal ถูกปิดโดย DOM update
+ * @param {string} qId
+ */
+function updateQuestCard(qId) {
+  const card = document.getElementById(`qcard-${qId}`);
+  if (!card) return;
+  // หาปุ่มใน card แล้วเปลี่ยนเป็น "รับแล้ว"
+  const btn = card.querySelector('button[data-quest-id]');
+  if (btn) {
+    btn.className     = 'btn btn-success';
+    btn.textContent   = '✅ รับรางวัลแล้ว';
+    btn.disabled      = true;
+    btn.onclick       = null;
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   UTILITIES
+   ════════════════════════════════════════════════════════ */
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function escapeAttr(str) {
+  if (str == null) return '';
+  return String(str).replace(/[&"'<>]/g, c => ({
+    '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;'
+  }[c]));
+}
+
+/* ════════════════════════════════════════════════════════
+   API HELPER
+   ════════════════════════════════════════════════════════ */
+async function callAPI(method, params, timeoutMs = 20000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url  = GAS_URL;
+    let opts = { signal: ctrl.signal, redirect: 'follow' };
+
+    if (method === 'GET') {
+      url += '?' + new URLSearchParams(params).toString();
+      opts.method = 'GET';
+    } else {
+      opts.method  = 'POST';
+      opts.headers = { 'Content-Type': 'text/plain' };
+      opts.body    = JSON.stringify(params);
+    }
+
+    const resp = await fetch(url, opts);
+    clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } catch (e) {
+    clearTimeout(tid);
+    if (e.name === 'AbortError') throw new Error('หมดเวลาเชื่อมต่อ (timeout)');
+    throw e;
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   BOOTSTRAP
+   ════════════════════════════════════════════════════════ */
 init();
 </script>
 </body>
 </html>
-

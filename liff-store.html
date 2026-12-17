@@ -3,263 +3,596 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ร้านค้าสวัสดิการ (Store)</title>
+<title>แลกของรางวัล | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  --primary: #4fc3f7; 
-  --primary-dark: #0288d1;
-  --secondary: #ffd700;
+  --primary: #f59e0b;
+  --secondary: #d97706;
   --bg: #0f1322; --surface: #161c36; --surf2: #1e2647;
-  --border: #2a3558; --text: #e8ecf8; --muted: #8b949e;
-  --success: #00e676; --danger: #ff5252; --warning: #ffb300;
+  --border: #2a3558; --text: #e8ecf8; --muted: #6e7aa0;
+  --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
 
-/* Top Bar */
-.top-bar { background: var(--surface); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; box-shadow: 0 4px 15px rgba(0,0,0,0.3);}
-.t-app { font-weight: 800; font-size: 18px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
-.t-coin { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 700; color: #000; background: linear-gradient(135deg, var(--secondary), #f59e0b); padding: 4px 14px; border-radius: 20px; box-shadow: 0 2px 10px rgba(255,215,0,0.3);}
+/* ─── Header ─── */
+.header-card {
+  background: var(--surface); padding: 30px 20px 20px;
+  text-align: center; border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+  position: sticky; top: 0; z-index: 50;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+}
+.coin-val {
+  font-family: 'IBM Plex Mono', monospace; font-size: 42px;
+  font-weight: 700; color: var(--primary);
+  text-shadow: 0 0 15px rgba(245,158,11,0.3);
+  line-height: 1; margin-top: 10px;
+  /* [FIX] เพิ่ม transition สำหรับการอัปเดตยอด */
+  transition: transform 0.15s;
+}
+.coin-val.bump { transform: scale(1.15); }
 
-/* Tabs */
-.tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); }
-.tab { flex: 1; padding: 14px; text-align: center; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; transition: 0.2s;}
-.tab.active { color: var(--primary); border-bottom-color: var(--primary); background: rgba(79, 195, 247, 0.1); }
+/* ─── Tabs ─── */
+.tabs { display: flex; padding: 20px; gap: 10px; }
+.tab {
+  flex: 1; text-align: center; padding: 12px;
+  font-size: 15px; font-weight: 700; color: var(--muted);
+  border-radius: 12px; cursor: pointer; transition: 0.2s;
+  background: var(--surface); border: 1px solid var(--border);
+  user-select: none; touch-action: manipulation;
+}
+.tab.active { background: var(--primary); color: #000; border-color: var(--primary); }
 
-.main-area { flex: 1; padding: 20px; overflow-y: auto; max-width: 600px; margin: 0 auto; width: 100%;}
-.tab-content { display: none; flex-direction: column; gap: 16px; }
-.tab-content.active { display: flex; }
+/* ─── Content ─── */
+.content { flex: 1; padding: 0 20px 20px; overflow-y: auto; }
+.hidden { display: none !important; }
 
-/* Store Item Cards */
-.item-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: 0.2s;}
-.item-img-wrap { width: 100%; height: 180px; background: #fff; position: relative; border-bottom: 1px solid var(--border);}
-.item-img { width: 100%; height: 100%; object-fit: cover; }
-.item-stock { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,0.7); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(4px);}
-.item-stock.low { color: var(--danger); border-color: var(--danger); }
-.item-info { padding: 18px; display: flex; flex-direction: column; gap: 8px;}
-.item-title { font-size: 18px; font-weight: 800; color: var(--text); }
-.item-desc { font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 8px;}
-.item-price { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 800; color: var(--secondary); }
+/* ─── Product Grid ─── */
+.product-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+.product-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;
+}
+.product-img {
+  width: 100%; aspect-ratio: 1/1; object-fit: cover;
+  background: var(--surf2); border-bottom: 1px solid var(--border);
+  /* [FIX] ป้องกัน layout shift ระหว่างโหลดรูป */
+  min-height: 100px;
+}
+.product-info { padding: 12px; display: flex; flex-direction: column; flex: 1; }
+.product-name {
+  font-size: 14px; font-weight: 700; margin-bottom: 4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.product-desc  { font-size: 12px; color: var(--muted); margin-bottom: 10px; flex: 1; }
+.product-meta  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; }
+.product-price { font-family: 'IBM Plex Mono', monospace; font-weight: 700; color: var(--primary); font-size: 14px; }
+.product-stock { color: var(--muted); }
 
-/* Buttons */
-.btn { width: 100%; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; transition: 0.2s; border: none; }
-.btn:active { transform: scale(0.96); }
-.btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; box-shadow: 0 4px 15px rgba(2, 136, 209, 0.3); }
-.btn-disabled { background: var(--surf2); color: var(--muted); border: 1px solid var(--border); pointer-events: none; }
+.btn-redeem {
+  width: 100%; padding: 10px; border-radius: 8px;
+  font-size: 14px; font-weight: 800; font-family: 'Sarabun';
+  cursor: pointer; transition: 0.2s; border: none;
+  background: rgba(245,158,11,0.1); color: var(--primary);
+  border: 1px solid rgba(245,158,11,0.3);
+  touch-action: manipulation; user-select: none;
+}
+.btn-redeem:active:not(.disabled) { transform: scale(0.96); }
+.btn-redeem.disabled {
+  background: var(--surf2); color: var(--muted);
+  border-color: var(--border); cursor: not-allowed; opacity: 0.7;
+  pointer-events: none;
+}
 
-/* History Cards */
-.hist-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);}
-.hist-header { display: flex; justify-content: space-between; align-items: flex-start; }
-.hist-title { font-size: 16px; font-weight: 700; color: var(--text); }
-.hist-price { font-family: 'IBM Plex Mono'; font-size: 14px; color: var(--secondary); font-weight: 800;}
-.hist-time { font-size: 12px; color: var(--muted); margin-top: 6px;}
+/* ─── History List ─── */
+.history-list { display: flex; flex-direction: column; gap: 12px; }
+.history-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; display: flex; align-items: center; gap: 15px;
+}
+.h-icon { font-size: 24px; flex-shrink: 0; }
+.h-info { flex: 1; overflow: hidden; }
+.h-name { font-weight: 700; font-size: 14px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-date { font-size: 11px; color: var(--muted); }
+.h-status { font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; }
+.status-PENDING  { background: rgba(245,158,11,0.1);  color: var(--warning); }
+.status-APPROVED { background: rgba(16,185,129,0.1);  color: var(--success); }
+.status-REJECTED { background: rgba(239,68,68,0.1);   color: var(--danger); }
+.status-UNKNOWN  { background: rgba(255,255,255,0.05); color: var(--muted); }
 
-.status-badge { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; }
-.st-pending { background: rgba(255, 179, 0, 0.15); color: var(--warning); border: 1px solid rgba(255, 179, 0, 0.3); }
-.st-approved { background: rgba(0, 230, 118, 0.15); color: var(--success); border: 1px solid rgba(0, 230, 118, 0.3); }
-.st-rejected { background: rgba(255, 82, 82, 0.15); color: var(--danger); border: 1px solid rgba(255, 82, 82, 0.3); }
-
-/* Modals & Loaders */
-.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
-.spinner { width: 50px; height: 50px; border: 4px solid var(--border); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+/* ─── Loaders ─── */
+.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; }
+.spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top: 3px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.hidden { display: none !important; opacity: 0; pointer-events: none; }
 
-.ca-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s; backdrop-filter: blur(3px);}
+/* ─── Empty / Error State ─── */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.empty-icon  { font-size: 48px; }
+
+/* ─── Custom Alert/Confirm Modal ─── */
+.ca-ov {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  z-index: 10000; display: flex; align-items: center;
+  justify-content: center; padding: 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  backdrop-filter: blur(3px);
+}
 .ca-ov.active { opacity: 1; pointer-events: auto; }
-.ca-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 320px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.6); transform: scale(0.9); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+.ca-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 320px;
+  text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  transform: scale(0.9); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
 .ca-ov.active .ca-box { transform: scale(1); }
-.ca-icon { font-size: 50px; margin-bottom: 15px; line-height: 1; }
+.ca-icon  { font-size: 60px; margin-bottom: 15px; line-height: 1; }
 .ca-title { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 10px; }
-.ca-msg { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
+.ca-msg   { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
 .ca-btn-group { display: flex; gap: 12px; justify-content: center; }
-.ca-btn { flex: 1; padding: 12px 0; border-radius: 10px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; transition: 0.2s; border: none; }
-.ca-btn-cancel { background: var(--surf2); border: 1px solid var(--border); color: var(--text); }
-.ca-btn-confirm { background: var(--primary); color: #fff; box-shadow: 0 4px 15px rgba(2, 136, 209, 0.3); }
-.ca-btn:active { transform: scale(0.96); }
+.ca-btn {
+  flex: 1; padding: 12px 0; border-radius: 10px;
+  font-size: 15px; font-weight: 800; font-family: 'Sarabun';
+  cursor: pointer; transition: 0.2s; border: none;
+  touch-action: manipulation;
+}
+.ca-btn-cancel  { background: var(--surf2); border: 1px solid var(--border); color: var(--text); }
+.ca-btn-confirm { background: var(--primary); color: #000; box-shadow: 0 4px 15px rgba(245,158,11,0.3); }
+.ca-btn:active  { transform: scale(0.96); }
 </style>
-<script src="unit-school-client.js"></script>
 </head>
 <body>
 
-<!-- Loading screen -->
+<!-- Full Loading Overlay -->
 <div id="ov-load" class="ov">
   <div class="spinner"></div>
-  <div style="font-weight:700; color:var(--muted);" id="load-msg">กำลังโหลดข้อมูลร้านค้า...</div>
+  <div style="font-weight:700; font-size:14px; color:var(--text);">กำลังโหลดร้านค้า...</div>
 </div>
 
-<!-- Custom Alert Modal -->
-<div id="custom-alert" class="ca-ov">
+<!-- Custom Modal -->
+<div id="custom-alert" class="ca-ov" role="dialog" aria-modal="true">
   <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
+    <div id="ca-icon"      class="ca-icon">⚠️</div>
+    <div id="ca-title"     class="ca-title">แจ้งเตือน</div>
+    <div id="ca-msg"       class="ca-msg">ข้อความ</div>
     <div id="ca-btn-group" class="ca-btn-group"></div>
   </div>
 </div>
 
-<div class="top-bar">
-  <div class="t-app">🛒 ร้านค้าสวัสดิการ</div>
-  <div class="t-coin" id="u-coin">🪙 0</div>
+<!-- Header -->
+<div class="header-card">
+  <div style="font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:1px;">ยอดสะสมของท่าน</div>
+  <div class="coin-val" id="ui-balance">0</div>
+  <div style="font-size:12px; color:var(--muted); margin-top:8px;">
+    ได้จากการทำข้อสอบและเล่นเกมใน
+    <span id="app-name-display">ห้องเรียนอัจฉริยะ ป.5 พัน.5</span>
+  </div>
 </div>
 
+<!-- Tabs -->
 <div class="tabs">
-  <div class="tab active" onclick="switchTab('store')">คลังของรางวัล</div>
-  <div class="tab" onclick="switchTab('history')">ประวัติการแลก</div>
+  <div class="tab active" id="tab-rewards" onclick="switchTab('rewards')">🎁 ของรางวัล</div>
+  <div class="tab"        id="tab-history" onclick="switchTab('history')">📜 ประวัติการแลก</div>
 </div>
 
-<div class="main-area">
-  
-  <!-- Store Tab -->
-  <div id="tab-store" class="tab-content active">
-    <div style="text-align:center; margin-bottom:10px;">
-      <div style="font-size:14px; color:var(--muted);">นำเหรียญที่ได้จากห้องเรียนมาแลกของรางวัล</div>
-    </div>
-    <div id="list-items" style="display:flex; flex-direction:column; gap:16px;"></div>
-    <button class="btn" style="background:transparent; border:1px solid var(--border); color:var(--muted); margin-top:20px; box-shadow:none;" onclick="liff.closeWindow()">กลับสู่เมนูหลัก</button>
-  </div>
-  
-  <!-- History Tab -->
-  <div id="tab-history" class="tab-content">
-    <div id="list-history" style="display:flex; flex-direction:column; gap:12px;"></div>
-  </div>
-
+<!-- Tab Contents -->
+<div class="content" id="content-rewards">
+  <div class="product-grid" id="product-list"></div>
 </div>
+<div class="content hidden" id="content-history">
+  <div class="history-list" id="history-list"></div>
+</div>
+
+<!-- Close Button -->
+<button
+  style="margin:0 20px 20px; padding:14px; border-radius:12px; background:var(--surface); border:1px solid var(--border); color:var(--text); font-weight:700; font-family:'Sarabun'; cursor:pointer;"
+  onclick="liff.closeWindow()">
+  ← ปิดหน้าต่าง
+</button>
 
 <script>
-const LIFF_ID = '2009717287-rli41ASz'; // << [ใส่ LIFF ID ของหน้าร้านค้า PX]
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
+/* ════════════════════════════════════════════════════════
+   CONFIG
+   ════════════════════════════════════════════════════════ */
+const LIFF_ID = '2009717287-rli41ASz';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKKawrK__-fSv-6z_GVziGlx0FIlZax-bkOirlxeecBjJqFlKB0lc26t5pifqqVP5Wvw/exec';
 
-let userId = '';
+/* ════════════════════════════════════════════════════════
+   STATE
+   ════════════════════════════════════════════════════════ */
+let userId         = '';
 let currentBalance = 0;
-let isProcessing = false; // ป้องกันการกดเบิ้ล (Lock State)
+let isProcessing   = false; // [FIX] global lock กัน double-redeem
 
-// === Custom Modals ===
-function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
-  document.getElementById('ca-icon').textContent = icon;
+/*
+ * [FIX] เปลี่ยน confirmCallback จาก global variable → closure ใน customConfirm
+ * กัน callback ถูก overwrite เมื่อเปิด confirm 2 ครั้งซ้อน
+ */
+
+/* ════════════════════════════════════════════════════════
+   MODAL HELPERS
+   ════════════════════════════════════════════════════════ */
+function _setModal(icon, title, msg) {
+  document.getElementById('ca-icon').textContent  = icon;
   document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
-  document.getElementById('ca-btn-group').innerHTML = `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">รับทราบ</button>`;
+  // [FIX] ใช้ textContent แทน innerHTML กัน XSS จาก server message
+  document.getElementById('ca-msg').textContent   = msg;
   document.getElementById('custom-alert').classList.add('active');
 }
 
-function customConfirm(msg, onConfirm, title="ยืนยันคำสั่ง", icon="❓") {
-  document.getElementById('ca-icon').textContent = icon;
-  document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
-  
-  const group = document.getElementById('ca-btn-group');
-  group.innerHTML = `
-    <button class="ca-btn ca-btn-cancel" id="btn-ca-cancel">ยกเลิก</button>
-    <button class="ca-btn ca-btn-confirm" id="btn-ca-ok">ยืนยัน</button>
+function closeCustomAlert() {
+  document.getElementById('custom-alert').classList.remove('active');
+}
+
+/** แสดง alert ธรรมดา (ปุ่มเดียว) */
+function customAlert(msg, title = 'แจ้งเตือน', icon = '⚠️') {
+  _setModal(icon, title, msg);
+  document.getElementById('ca-btn-group').innerHTML =
+    `<button class="ca-btn ca-btn-confirm" onclick="closeCustomAlert()">ตกลง</button>`;
+}
+
+/**
+ * แสดง confirm dialog
+ * [FIX] callback เป็น local closure แทน global variable
+ * @param {string}   msg
+ * @param {Function} onConfirm  — เรียกเมื่อกด "ตกลง"
+ * @param {string}   title
+ * @param {string}   icon
+ */
+function customConfirm(msg, onConfirm, title = 'ยืนยัน', icon = '❓') {
+  _setModal(icon, title, msg);
+  document.getElementById('ca-btn-group').innerHTML = `
+    <button class="ca-btn ca-btn-cancel"  onclick="closeCustomAlert()">ยกเลิก</button>
+    <button class="ca-btn ca-btn-confirm" id="btn-ca-ok">ตกลง</button>
   `;
-  
-  document.getElementById('btn-ca-cancel').onclick = () => {
+  // [FIX] ผูก handler ผ่าน addEventListener แทน onclick inline
+  // เพื่อให้ callback ถูก capture เป็น closure ของ call นี้เท่านั้น
+  document.getElementById('btn-ca-ok').addEventListener('click', () => {
     closeCustomAlert();
-  };
-  
-  document.getElementById('btn-ca-ok').onclick = () => {
-    closeCustomAlert();
-    if(onConfirm) onConfirm();
-  };
-  
-  document.getElementById('custom-alert').classList.add('active');
+    onConfirm();
+  }, { once: true }); // once: true — ป้องกัน handler ถูกเรียกซ้ำ
 }
 
-function closeCustomAlert() { 
-  document.getElementById('custom-alert').classList.remove('active'); 
-}
-
-function switchTab(tab) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-  event.target.classList.add('active');
-  document.getElementById('tab-' + tab).classList.add('active');
-}
-
+/* ════════════════════════════════════════════════════════
+   INIT
+   ════════════════════════════════════════════════════════ */
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
-    
-    userId = (await liff.getProfile()).userId;
-    await loadStoreData();
-    
-  } catch(e) {
-    document.getElementById('ov-load').textContent = e.message;
-  }
-}
 
-async function loadStoreData() {
-  document.getElementById('ov-load').classList.remove('hidden');
-  try {
-    const res = await callAPI('GET', { action: 'get_store_data', userId: userId });
-    if (res.status !== 'ok') throw new Error(res.message);
-    
-    currentBalance = Number(res.balance || 0);
-    document.getElementById('u-coin').textContent = `🪙 ${currentBalance}`;
-    
-    renderStore(res.rewards || []);
-    renderHistory(res.history || []);
-    
-  } catch(e) {
-    customAlert(e.message, 'การเชื่อมต่อล้มเหลว', '📡');
+    userId = (await liff.getProfile()).userId;
+
+    // [FIX] โหลด config + store data พร้อมกัน ลด latency
+    const [configRes, storeRes] = await Promise.allSettled([
+      callAPI('GET', { action: 'get_config' }),
+      callAPI('GET', { action: 'get_store_data', userId }),
+    ]);
+
+    if (configRes.status === 'fulfilled' && configRes.value.status === 'ok') {
+      applyConfig(configRes.value.config);
+    }
+
+    if (storeRes.status === 'fulfilled' && storeRes.value.status === 'ok') {
+      const res = storeRes.value;
+      currentBalance = res.balance ?? 0;
+      updateBalanceDisplay(currentBalance);
+      renderProducts(res.rewards  || []);
+      renderHistory(res.history   || []);
+    } else {
+      const errMsg = storeRes.status === 'rejected'
+        ? storeRes.reason?.message
+        : storeRes.value?.message;
+      showStoreError(errMsg || 'โหลดร้านค้าล้มเหลว');
+    }
+
+  } catch (e) {
+    customAlert('Init Error: ' + e.message, 'เกิดข้อผิดพลาด', '❌');
   } finally {
     document.getElementById('ov-load').classList.add('hidden');
   }
 }
 
-function renderStore(items) {
- const list=document.getElementById('list-items');list.replaceChildren();const el=UnitSchool.element;
- if(!items.length)list.append(el('p','','ร้านค้ายังไม่มีสินค้าในขณะนี้'));
- items.forEach(r=>{const card=el('div','item-card'),wrap=el('div','item-img-wrap'),img=el('img','item-img'),info=el('div','item-info');img.src=UnitSchool.safeUrl(r.image)||'https://cdn-icons-png.flaticon.com/512/10398/10398492.png';img.alt=String(r.name||'');wrap.append(img,el('div','item-stock','คงเหลือ: '+r.stock));info.append(el('div','item-title',r.name),el('div','item-desc',r.desc),el('div','item-price','🪙 '+r.price));const btn=el('button','btn btn-primary','แลกรางวัล');btn.disabled=Number(r.stock)<=0||currentBalance<Number(r.price);btn.addEventListener('click',()=>reqRedeem(r.id,r.name,Number(r.price)));info.append(btn);card.append(wrap,info);list.append(card)});
+function applyConfig(c) {
+  if (!c) return;
+  if (c.appName)        document.getElementById('app-name-display').textContent = c.appName;
+  if (c.colorPrimary)   document.documentElement.style.setProperty('--primary',   c.colorPrimary);
+  if (c.colorSecondary) document.documentElement.style.setProperty('--secondary', c.colorSecondary);
 }
 
-function renderHistory(history) {const list=document.getElementById('list-history');list.replaceChildren();const el=UnitSchool.element;if(!history.length)list.append(el('p','','ยังไม่มีประวัติการแลกรางวัล'));history.forEach(h=>{const card=el('div','hist-card');card.append(el('div','hist-title',h.rewardName),el('div','hist-price','- '+h.price),el('div','status-badge',({PENDING:'รอผู้ดูแลอนุมัติ',APPROVED:'อนุมัติเรียบร้อย',REJECTED:'ไม่อนุมัติ (คืนเหรียญ)'})[h.status]||''),el('div','hist-time',h.timestamp));list.append(card)});}
-
-function reqRedeem(id, name, price) {
-  if (isProcessing) return; // ป้องกันการกดเบิ้ล
-  
-  customConfirm(`ยืนยันการแลก "${name}" ระบบจะหัก ${price} เหรียญ จากกระเป๋าของคุณ`, () => {
-    processRedeem(id);
-  }, 'ยืนยันการแลกรางวัล', '🎁');
+/* ════════════════════════════════════════════════════════
+   FETCH DATA (Retry / Refresh)
+   ════════════════════════════════════════════════════════ */
+async function fetchData() {
+  document.getElementById('ov-load').classList.remove('hidden');
+  try {
+    const res = await callAPI('GET', { action: 'get_store_data', userId });
+    if (res.status === 'ok') {
+      currentBalance = res.balance ?? 0;
+      updateBalanceDisplay(currentBalance);
+      renderProducts(res.rewards  || []);
+      renderHistory(res.history   || []);
+    } else {
+      throw new Error(res.message || 'ข้อมูลไม่ถูกต้อง');
+    }
+  } catch (e) {
+    showStoreError(e.message);
+  } finally {
+    document.getElementById('ov-load').classList.add('hidden');
+  }
 }
 
-async function processRedeem(rewardId) {
+/* ════════════════════════════════════════════════════════
+   TAB SWITCHING
+   ════════════════════════════════════════════════════════ */
+function switchTab(tabId) {
+  ['rewards', 'history'].forEach(id => {
+    document.getElementById('tab-' + id).classList.toggle('active', id === tabId);
+    document.getElementById('content-' + id).classList.toggle('hidden', id !== tabId);
+  });
+  // [FIX] Scroll กลับ top เมื่อสลับ tab
+  document.getElementById('content-' + tabId).scrollTop = 0;
+}
+
+/* ════════════════════════════════════════════════════════
+   RENDER PRODUCTS
+   ════════════════════════════════════════════════════════ */
+function renderProducts(products) {
+  const list = document.getElementById('product-list');
+
+  if (!products.length) {
+    list.innerHTML = `
+      <div class="empty-state" style="grid-column: span 2;">
+        <div class="empty-icon">🛍️</div>
+        <div style="font-weight:800;">ยังไม่มีสินค้าในขณะนี้</div>
+      </div>`;
+    return;
+  }
+
+  // [FIX] เก็บข้อมูล product ไว้ใน Map สำหรับ event delegation
+  // แทนการใช้ onclick inline ที่มีความเสี่ยง XSS
+  productMap.clear();
+  products.forEach(p => productMap.set(String(p.id), p));
+
+  list.innerHTML = products.map(p => {
+    const canAfford = currentBalance >= p.price;
+    const isOut     = (p.stock ?? 0) <= 0;
+    const safeId    = escapeAttr(String(p.id));
+
+    let btnHtml = '';
+    if (isOut) {
+      btnHtml = `<button class="btn-redeem disabled" disabled>สินค้าหมด</button>`;
+    } else if (!canAfford) {
+      btnHtml = `<button class="btn-redeem disabled" disabled>เหรียญไม่พอ</button>`;
+    } else {
+      // [FIX] ใช้ data-product-id แทน onclick inline ที่มี string escape ซับซ้อน
+      btnHtml = `<button class="btn-redeem" data-product-id="${safeId}">แลก ${p.price} Point</button>`;
+    }
+
+    // [FIX] escapeHtml ทุก field
+    return `
+      <div class="product-card">
+        <img
+          src="${escapeAttr(p.image || '')}"
+          class="product-img"
+          alt="${escapeAttr(p.name || 'สินค้า')}"
+          data-fallback-used="false"
+          onerror="handleImgError(this)"
+        >
+        <div class="product-info">
+          <div class="product-name">${escapeHtml(p.name || '(ไม่มีชื่อ)')}</div>
+          <div class="product-desc">${escapeHtml(p.desc || 'แลกฟรีที่สวัสดิการ')}</div>
+          <div class="product-meta">
+            <div class="product-price">🪙 ${escapeHtml(String(p.price ?? 0))}</div>
+            <div class="product-stock">เหลือ: ${escapeHtml(String(p.stock ?? 0))}</div>
+          </div>
+          ${btnHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // [FIX] ผูก event delegation แทน onclick inline ทุกปุ่ม
+  list.onclick = null;
+  list.addEventListener('click', handleRedeemClick);
+}
+
+// Map เก็บข้อมูล product สำหรับ event delegation
+const productMap = new Map();
+
+/** [FIX] Event handler แบบ delegation — ปลอดภัยกว่า onclick inline */
+function handleRedeemClick(e) {
+  const btn = e.target.closest('.btn-redeem:not(.disabled)');
+  if (!btn || !btn.dataset.productId) return;
+
+  const p = productMap.get(btn.dataset.productId);
+  if (!p) return;
+
+  redeemReward(p.id, p.name, p.price);
+}
+
+/**
+ * [FIX] กัน image onerror loop
+ * ถ้า fallback image โหลดไม่ได้ด้วย ให้ใช้ placeholder SVG แทน
+ */
+function handleImgError(img) {
+  if (img.dataset.fallbackUsed === 'true') return; // กัน infinite loop
+  img.dataset.fallbackUsed = 'true';
+  img.src = 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect width=\'100\' height=\'100\' fill=\'%231e2647\'/%3E%3Ctext x=\'50\' y=\'55\' text-anchor=\'middle\' font-size=\'30\' fill=\'%236e7aa0\'%3E🎁%3C/text%3E%3C/svg%3E';
+}
+
+/* ════════════════════════════════════════════════════════
+   RENDER HISTORY
+   ════════════════════════════════════════════════════════ */
+function renderHistory(history) {
+  const list = document.getElementById('history-list');
+
+  if (!history.length) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <div style="font-weight:800;">ยังไม่มีประวัติการแลกรางวัล</div>
+      </div>`;
+    return;
+  }
+
+  // [FIX] เพิ่ม status map ที่ครอบคลุม + default case
+  const STATUS_MAP = {
+    PENDING:  { icon: '📦', text: 'รอดำเนินการ',       cls: 'status-PENDING'  },
+    APPROVED: { icon: '✅', text: 'อนุมัติแล้ว',        cls: 'status-APPROVED' },
+    REJECTED: { icon: '❌', text: 'ถูกปฏิเสธ (คืนเหรียญ)', cls: 'status-REJECTED' },
+  };
+
+  list.innerHTML = history.map(h => {
+    const s = STATUS_MAP[h.status] ?? { icon: '❓', text: h.status || 'ไม่ทราบสถานะ', cls: 'status-UNKNOWN' };
+    return `
+      <div class="history-card">
+        <div class="h-icon">${s.icon}</div>
+        <div class="h-info">
+          <div class="h-name">${escapeHtml(h.rewardName || '(ไม่มีชื่อ)')}</div>
+          <div class="h-date">${escapeHtml(h.timestamp  || '')}</div>
+        </div>
+        <div class="h-status ${s.cls}">${escapeHtml(s.text)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ════════════════════════════════════════════════════════
+   REDEEM REWARD
+   ════════════════════════════════════════════════════════ */
+function redeemReward(id, name, price) {
+  // [FIX] ตรวจ isProcessing ทันที ก่อนเปิด modal
+  if (isProcessing) return;
+
+  customConfirm(
+    `ต้องการแลกรางวัล "${name}" โดยใช้ ${price} Point ใช่หรือไม่?`,
+    () => executeRedeem(id),   // [FIX] closure — ไม่มี global confirmCallback แล้ว
+    'ยืนยันการแลกรางวัล',
+    '🎁'
+  );
+}
+
+async function executeRedeem(rewardId) {
+  // [FIX] ตรวจอีกครั้งใน callback เพราะผู้ใช้อาจกด confirm 2 ครั้งเร็วมาก
   if (isProcessing) return;
   isProcessing = true;
-  
+
   document.getElementById('ov-load').classList.remove('hidden');
-  document.getElementById('load-msg').textContent = 'กำลังดำเนินการส่งคำขอ...';
-  
+
   try {
-    const res = await callAPI('POST', { action: 'redeem_reward', userId: userId, rewardId: rewardId });
-    if(res.status === 'ok') {
-      if(res.newBalance!=null){currentBalance=Number(res.newBalance);document.getElementById('u-coin').textContent='🪙 '+currentBalance;}
-      customAlert('ระบบได้รับคำขอแล้ว โปรดรอผู้ดูแลตรวจสอบและอนุมัติ', 'แลกรางวัลสำเร็จ', '✅');
-      await loadStoreData(); // โหลดข้อมูลใหม่ทั้งหมดเพื่ออัปเดตยอดคงเหลือให้ตรงกัน 100%
-      
-      // สลับไปหน้าประวัติการแลกอัตโนมัติ
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      document.querySelectorAll('.tab')[1].classList.add('active'); // Tab History
-      document.getElementById('tab-history').classList.add('active');
-      
+    const res = await callAPI('POST', { action: 'redeem_reward', userId, rewardId });
+
+    if (res.status === 'ok') {
+      // [FIX] อัปเดต balance ทันทีจาก response ก่อน fetchData
+      if (res.newBalance != null) {
+        currentBalance = res.newBalance;
+        updateBalanceDisplay(currentBalance, true); // animate
+      }
+
+      // รีโหลดข้อมูลทั้งหมด แล้วค่อยสลับ tab และแสดง modal
+      await fetchData();
+
+      // [FIX] เรียง await ให้ถูกต้อง: fetchData เสร็จก่อน switchTab
+      switchTab('history');
+      customAlert('ส่งคำขอสำเร็จ! รอแอดมินอนุมัติและรับของรางวัลครับ', 'สำเร็จ!', '✅');
     } else {
-      throw new Error(res.message);
+      customAlert(res.message || 'เกิดข้อผิดพลาด', 'แลกไม่ได้', '❌');
     }
-  } catch(e) {
-    customAlert(e.message, 'ผิดพลาด', '❌');
+  } catch (e) {
+    customAlert('การเชื่อมต่อขัดข้อง: ' + e.message, 'ผิดพลาด', '🔌');
   } finally {
     isProcessing = false;
     document.getElementById('ov-load').classList.add('hidden');
   }
 }
 
-async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
+/* ════════════════════════════════════════════════════════
+   UI HELPERS
+   ════════════════════════════════════════════════════════ */
+/**
+ * อัปเดตยอดแสดงผล พร้อม animation ถ้า animate=true
+ * @param {number}  balance
+ * @param {boolean} animate
+ */
+function updateBalanceDisplay(balance, animate = false) {
+  const el = document.getElementById('ui-balance');
+  el.textContent = Number(balance).toLocaleString('th-TH');
 
+  if (animate) {
+    el.classList.add('bump');
+    setTimeout(() => el.classList.remove('bump'), 200);
+  }
+}
+
+/** แสดง error state ใน product grid */
+function showStoreError(msg) {
+  document.getElementById('product-list').innerHTML = `
+    <div class="empty-state" style="grid-column: span 2;">
+      <div class="empty-icon">⚠️</div>
+      <div style="font-weight:800; color:var(--danger);">โหลดร้านค้าไม่สำเร็จ</div>
+      <div style="font-size:13px;">${escapeHtml(msg)}</div>
+      <button
+        onclick="fetchData()"
+        style="margin-top:8px; padding:10px 20px; border-radius:10px; background:var(--primary); color:#000; border:none; font-weight:800; font-family:'Sarabun'; cursor:pointer;">
+        🔄 ลองใหม่
+      </button>
+    </div>
+  `;
+}
+
+/* ════════════════════════════════════════════════════════
+   UTILITIES
+   ════════════════════════════════════════════════════════ */
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function escapeAttr(str) {
+  if (str == null) return '';
+  return String(str).replace(/[&"'<>]/g, c => ({
+    '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;'
+  }[c]));
+}
+
+/* ════════════════════════════════════════════════════════
+   API HELPER
+   ════════════════════════════════════════════════════════ */
+async function callAPI(method, params, timeoutMs = 20000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url  = GAS_URL;
+    let opts = { signal: ctrl.signal, redirect: 'follow' };
+
+    if (method === 'GET') {
+      url += '?' + new URLSearchParams(params).toString();
+      opts.method = 'GET';
+    } else {
+      opts.method  = 'POST';
+      opts.headers = { 'Content-Type': 'text/plain' };
+      opts.body    = JSON.stringify(params);
+    }
+
+    const resp = await fetch(url, opts);
+    clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } catch (e) {
+    clearTimeout(tid);
+    if (e.name === 'AbortError') throw new Error('หมดเวลาเชื่อมต่อ (timeout)');
+    throw e;
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   BOOTSTRAP
+   ════════════════════════════════════════════════════════ */
 init();
 </script>
 </body>

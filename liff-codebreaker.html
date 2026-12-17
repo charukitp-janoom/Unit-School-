@@ -3,31 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>เกมกู้ระเบิด</title>
+<title>เกมตอบคำถามกู้ระเบิด | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&family=IBM+Plex+Mono:wght@700&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #0a0a0a; --panel: #1a1a1a;
   --red: #ff3333; --green: #33cc33; --blue: #3388ff; --yellow: #ffcc00;
-  --text: #eee; --muted: #777; --border: #333;
+  --text: #eee; --muted: #777;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+
+.screen { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 500px; margin: 0 auto; height: 100%; flex: 1; padding: 20px; text-align: center; }
+.hidden { display: none !important; }
 
 /* Effects */
 .bg-pulse { position: fixed; inset: 0; background: radial-gradient(circle, rgba(255,0,0,0.1) 0%, rgba(0,0,0,0) 70%); z-index: -1; animation: pulse 2s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
 .flash { position: fixed; inset: 0; background: #fff; z-index: 9999; animation: flashAnim 1.5s forwards; pointer-events: none; }
 @keyframes flashAnim { 0% { opacity: 1; } 20% { background: var(--red); opacity: 1; } 100% { background: var(--red); opacity: 0; } }
-
-.screen { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 500px; margin: 0 auto; height: 100%; flex: 1; padding: 20px; text-align: center; }
-.hidden { display: none !important; }
+.shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
 
 /* UI Elements */
 .title { font-size: 32px; font-weight: 800; color: #fff; margin-bottom: 5px; text-shadow: 0 0 10px var(--red); }
-.subtitle { font-size: 14px; color: var(--muted); margin-bottom: 30px; line-height: 1.6; }
-.btn { background: #333; color: #fff; border: 1px solid #555; padding: 14px 24px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; font-family: 'Sarabun', sans-serif; transition: 0.2s; margin-bottom: 12px; }
+.subtitle { font-size: 14px; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+
+/* Subject Selector */
+.subject-select { width: 100%; max-width: 320px; padding: 14px 16px; background: #333; border: 2px solid #555; border-radius: 12px; color: #fff; font-family: 'Sarabun', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 24px; outline: none; appearance: none; text-align: center; cursor: pointer; }
+.subject-select option { background: var(--panel); color: #fff; text-align: left; }
+
+.btn { background: #333; color: #fff; border: 2px solid #555; padding: 14px 24px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; max-width: 320px; font-family: 'Sarabun', sans-serif; transition: 0.2s; margin-bottom: 12px; }
 .btn:active { transform: scale(0.96); }
 .btn-red { background: linear-gradient(180deg, var(--red) 0%, #aa0000 100%); border-color: #ff8888; box-shadow: 0 4px 15px rgba(255,0,0,0.4); }
 
@@ -35,7 +42,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 .bomb-header { display: flex; justify-content: space-between; width: 100%; align-items: center; margin-bottom: 20px; background: var(--panel); padding: 10px 20px; border-radius: 12px; border: 1px solid #333; }
 .bomb-icon { font-size: 24px; animation: tick 1s infinite alternate; }
 @keyframes tick { from { transform: scale(1); } to { transform: scale(1.1); } }
-.timer { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 800; color: var(--red); text-shadow: 0 0 10px var(--red); }
+.timer { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 800; color: var(--red); text-shadow: 0 0 10px var(--red); transition: color 0.3s; }
 .defused-count { font-weight: 800; font-size: 16px; color: var(--green); }
 
 .q-box { background: #222; border: 1px solid #444; border-radius: 12px; padding: 20px; width: 100%; font-size: 17px; font-weight: 600; margin-bottom: 24px; min-height: 100px; display: flex; align-items: center; justify-content: center; }
@@ -63,51 +70,31 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 .lb-container { background: var(--panel); border: 1px solid #333; border-radius: 12px; padding: 16px; width: 100%; max-height: 60vh; overflow-y: auto; margin-bottom: 20px; text-align: left; }
 .lb-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px; border-bottom: 1px solid #222; }
 .lb-item:last-child { border-bottom: none; }
-
-/* Loaders & Alerts */
-.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
-.spinner { width: 45px; height: 45px; border: 4px solid var(--border); border-top: 4px solid var(--red); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.ca-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s;}
-.ca-ov.active { opacity: 1; pointer-events: auto; }
-.ca-box { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 32px 24px; width: 100%; max-width: 320px; text-align: center; transform: scale(0.9); transition: transform 0.2s; }
-.ca-ov.active .ca-box { transform: scale(1); }
-.ca-icon { font-size: 50px; margin-bottom: 15px; }
-.ca-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 10px; }
-.ca-msg { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
-.ca-btn { width: 100%; padding: 12px 0; border-radius: 8px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; border: none; background: var(--red); color: #fff;}
+.lb-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; margin: 0 12px 0 6px; border: 2px solid var(--green); flex-shrink: 0; background: #fff;}
 </style>
 </head>
 <body>
 <div class="bg-pulse"></div>
 
-<!-- Loading -->
-<div id="ov-load" class="ov">
-  <div class="spinner"></div>
-  <div style="font-weight:700; color:var(--muted);">กำลังโหลดพื้นที่...</div>
+<div id="ov-load" class="screen">
+  <div style="font-size:40px; margin-bottom:10px; animation: tick 0.5s infinite alternate;">💣</div>
+  <div style="color:var(--red); font-weight:800;" id="load-text">กำลังเตรียมระบบ...</div>
 </div>
 
-<div id="custom-alert" class="ca-ov">
-  <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
-    <button class="ca-btn" onclick="document.getElementById('custom-alert').classList.remove('active')">รับทราบ</button>
-  </div>
-</div>
-
-<!-- Start -->
 <div id="start-ui" class="screen hidden">
   <div style="font-size: 80px; margin-bottom: 10px; filter: drop-shadow(0 0 20px red);">💣</div>
-  <div class="title">เกมกู้ระเบิด</div>
-  <div class="subtitle">ระวัง! ตัดสายที่ <b>"ผิด"</b> ทิ้ง 3 สายเพื่อกู้ระเบิด<br>หากเผลอตัดสายที่เป็น "คำตอบที่ถูก" ระเบิดจะทำงานทันที!</div>
+  <div class="title">กู้ระเบิด</div>
+  <div class="subtitle"><span class="dynamic-app-name">ห้องเรียนอัจฉริยะ ป.5 พัน.5</span><br>ระวัง! ตัดสายที่ <b>"ผิด"</b> ทิ้ง 3 สายเพื่อกู้ระเบิด<br>หากเผลอตัดสายที่เป็น "คำตอบที่ถูก" ระเบิดจะทำงานทันที!</div>
   
+  <select id="sel-subject" class="subject-select">
+    <option value="ALL">🌟 รวมทุกรายวิชา</option>
+  </select>
+
   <button class="btn btn-red" onclick="startGame()">✂️ เข้าสู่ภารกิจกู้ระเบิด</button>
-  <button class="btn" onclick="showLeaderboard()">🏆 ทำเนียบ</button>
-  <button class="btn" style="background:transparent; border:none; font-size:14px; color:#888;" onclick="liff.closeWindow()">กลับหน้าหลัก</button>
+  <button class="btn" onclick="showLeaderboard()">🏆 ทำเนียบหน่วย EOD</button>
+  <button class="btn" style="background:transparent; border:none; font-size:14px; color:#888;" onclick="liff.closeWindow()">ปิดหน้าต่าง</button>
 </div>
 
-<!-- Game -->
 <div id="game-ui" class="screen hidden" style="justify-content: flex-start;">
   <div class="bomb-header">
     <div class="bomb-icon">💣</div>
@@ -117,7 +104,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 
   <div class="q-box" id="q-text">คำถามจะแสดงที่นี่</div>
 
-  <div class="wires-container">
+  <div class="wires-container" id="wires-wrap">
     <div class="wire-row" id="row-0">
       <div class="wire-color wire-red" onclick="cutWire(0)"></div>
       <button class="wire-btn" id="btn-0" onclick="cutWire(0)">-</button>
@@ -141,7 +128,6 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   </div>
 </div>
 
-<!-- End -->
 <div id="end-ui" class="screen hidden">
   <div style="font-size: 60px; margin-bottom: 10px;">💥</div>
   <div class="title" style="color:var(--red);">ระเบิดทำงาน!</div>
@@ -151,13 +137,12 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <div class="end-score" id="end-score">0</div>
   <div style="font-size: 14px; color:var(--muted); margin-bottom: 30px;">ลูก</div>
   
-  <button class="btn btn-red" onclick="startGame()">🔄 ทำภารกิจใหม่</button>
-  <button class="btn" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ</button>
+  <button class="btn btn-red" onclick="resetToStart()">🔄 ทำภารกิจใหม่</button>
+  <button class="btn" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ EOD</button>
 </div>
 
-<!-- Leaderboard -->
 <div id="lb-ui" class="screen hidden" style="justify-content: flex-start;">
-  <div class="title" style="font-size:24px;">🏆 ทำเนียบ EOD</div>
+  <div class="title" style="font-size:24px;">ทำเนียบหน่วย EOD</div>
   <div class="subtitle" style="margin-bottom: 16px;">จัดอันดับจากจำนวนระเบิดที่กู้สำเร็จ</div>
   
   <div id="lb-loading" style="color:var(--red); margin: 20px 0;">กำลังตรวจสอบข้อมูล...</div>
@@ -166,50 +151,79 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <button class="btn" style="margin-top: auto;" onclick="closeLeaderboard()">← ย้อนกลับ</button>
 </div>
 
-<script src="unit-school-client.js"></script>
 <script>
-const LIFF_ID = '2009717287-TPwZKTKt'; // << [ใส่ LIFF ID ของหน้ากู้ระเบิด]
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
+const LIFF_ID = '2009717287-TPwZKTKt';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKKawrK__-fSv-6z_GVziGlx0FIlZax-bkOirlxeecBjJqFlKB0lc26t5pifqqVP5Wvw/exec'; // << [เปลี่ยนเป็น GAS_URL ของคุณ]  
 
-let allQs = [];
+let allQs = [], currentPlayQs = [];
 let gamePool = [];
 let currentQIndex = 0;
 let score = 0;
 let wiresCutCount = 0;
 let isLocked = false;
-let currentCorrectAnswer = '';
 let userId = '';
 
-const TIME_LIMIT = 30000;
-let startTime = 0;
+const TIME_LIMIT = 30;
+let timeLeft = 30.0;
 let timerInterval = null;
+let startTimestamp = 0;
 
-function customAlert(msg) {
-  document.getElementById('ca-msg').textContent = msg;
-  document.getElementById('custom-alert').classList.add('active');
+let appConfig = null;
+
+
+function escHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-
-let secureRound=null,secureBusy=false;
-async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'codebreaker'});allQs=secureRound.questions;}
-async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
-async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
-async function securePay(){return callAPI('POST',{action:'submit_codebreaker_score',roundToken:secureRound.roundToken});}
-function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
+function showNoQError() {
+  const ov = document.getElementById('ov-load');
+  ov.innerHTML = '<div style="font-size:40px;margin-bottom:15px;">⚠️</div><h2 style="margin-bottom:10px;">ไม่พบข้อสอบในวิชานี้</h2><p style="margin-bottom:20px;opacity:0.7;">กรุณาเลือกวิชาอื่น หรือ &quot;รวมทุกรายวิชา&quot;</p><button onclick="document.getElementById(\'ov-load\').classList.add(\'hidden\')" style="padding:12px 24px;border-radius:10px;border:none;font-size:16px;font-weight:800;font-family:\'Sarabun\',sans-serif;cursor:pointer;">ตกลง</button>';
+  ov.classList.remove('hidden');
+}
 
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
-    userId = (await liff.getProfile()).userId;
-    allQs = []; // Questions are obtained only when a server round starts.
+    const [configRes, profile] = await Promise.all([
+      callAPI('GET', { action: 'get_config' }), liff.getProfile(),
+    ]);
+    if(configRes.status === 'ok') { appConfig = configRes.config; applyTemplate(appConfig); }
+
+    userId = profile.userId;
+    const data = await callAPI('GET', { action:'get_game_questions', game:'codebreaker', userId: userId });
+    
+    if (data.status === 'error') throw new Error(data.message);
+
+    allQs = data.questions || [];
+    if (allQs.length === 0) throw new Error('ยังไม่มีข้อสอบที่เปิดใช้งาน กรุณาให้ผู้ดูแลเพิ่มหรือเปิดข้อสอบ');
+
+    populateSubjectSelect(allQs, 'sel-subject');
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa;">${UnitSchool.escapeHtml(e.message)}</p>`;
+    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa; max-width:80%;">${escHtml(e.message)}</p>`;
   }
+}
+
+function applyTemplate(c) {
+  if(!c) return;
+  document.title = "กู้ระเบิด - " + c.appName;
+  document.querySelectorAll('.dynamic-app-name').forEach(el => el.textContent = c.appName);
+}
+
+function populateSubjectSelect(qs, selectId) {
+  const select = document.getElementById(selectId);
+  const categories = [...new Set(qs.map(q => q.category || 'ทั่วไป'))];
+  let html = '<option value="ALL">🌟 รวมทุกรายวิชา</option>';
+  categories.forEach(c => {
+    const count = qs.filter(q => (q.category||'ทั่วไป') === c).length;
+    html += `<option value="${c}">${c} (${count} ข้อ)</option>`;
+  });
+  select.innerHTML = html;
 }
 
 function shuffleArray(array) {
@@ -221,32 +235,42 @@ function shuffleArray(array) {
   return arr;
 }
 
-async function startGame() {
-  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
+function startGame() {
+  const subj = document.getElementById('sel-subject').value;
+  currentPlayQs = subj === 'ALL' ? [...allQs] : allQs.filter(q => (q.category||'ทั่วไป') === subj);
+
+  if(currentPlayQs.length === 0) {
+     showNoQError(); return;
+  }
+
   document.getElementById('start-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.add('hidden');
   document.getElementById('game-ui').classList.remove('hidden');
   
   score = 0;
   document.getElementById('score').textContent = '0';
-  gamePool = [...allQs];
+  gamePool = shuffleArray(currentPlayQs);
   currentQIndex = 0;
   
   loadNextBomb();
 }
 
+function resetToStart() {
+  document.getElementById('end-ui').classList.add('hidden');
+  document.getElementById('start-ui').classList.remove('hidden');
+}
+
 function loadNextBomb() {
-  if(secureRound.done){explodeBomb('จบรอบแล้ว');return;}
   isLocked = false;
   wiresCutCount = 0;
 
   if (currentQIndex >= gamePool.length) {
-    gamePool = gamePool.concat(shuffleArray(allQs));
+    gamePool = gamePool.concat(shuffleArray(currentPlayQs));
   }
 
-  const q = secureRound.question;
+  const q = gamePool[currentQIndex];
   document.getElementById('q-text').textContent = q.questionText;
-  currentCorrectAnswer = (q.correctAnswer || '').toUpperCase();
+  
 
   const displayLetters = ['A', 'B', 'C', 'D'];
   const shuffledKeys = displayLetters.filter(k => q.choices && q.choices[k]).sort(() => Math.random() - 0.5);
@@ -262,23 +286,26 @@ function loadNextBomb() {
       btn.textContent = q.choices[key];
       btn.setAttribute('data-real-key', key);
     } else {
-      row.style.display = 'none'; 
+      row.style.display = 'none';
     }
   }
 
   startTimer();
 }
 
-function startTimer() {
+function startTimer(duration = TIME_LIMIT) {
   clearInterval(timerInterval);
-  startTime = secureRound.questionDeadline - TIME_LIMIT;
-  document.getElementById('timer').style.color = 'var(--red)';
+  startTimestamp = Date.now();
+  timeLeft = duration;
+  
+  const timerEl = document.getElementById('timer');
+  timerEl.style.color = 'var(--red)';
+  timerEl.textContent = timeLeft.toFixed(1);
   
   timerInterval = setInterval(() => {
-    const elapsed = Date.now() - startTime;
-    const timeLeft = Math.max(0, TIME_LIMIT - elapsed);
-    
-    document.getElementById('timer').textContent = (timeLeft / 1000).toFixed(1);
+    const elapsedSecs = (Date.now() - startTimestamp) / 1000;
+    timeLeft = Math.max(0, duration - elapsedSecs);
+    timerEl.textContent = timeLeft.toFixed(1);
     
     if (timeLeft <= 0) {
       clearInterval(timerInterval);
@@ -291,19 +318,33 @@ async function cutWire(index) {
   if (isLocked) return;
   
   const row = document.getElementById(`row-${index}`);
-  if (row.classList.contains('cut')) return; 
+  if (row.classList.contains('cut')) return;
 
   const btn = document.getElementById(`btn-${index}`);
   const realKey = btn.getAttribute('data-real-key');
-  
-  // กู้ระเบิดต้องตัดสายที่ผิดทิ้ง ถ้าตัดสายที่ถูกต้องระเบิดจะตู้ม!
-  isLocked=true;let result;try{result=await secureAnswer(secureRound.question,realKey);}catch(e){isLocked=false;secureError(e);return;}isLocked=false;
-  if (!result.correct) {
+  isLocked = true;
+  clearInterval(timerInterval);
+  const remaining = timeLeft;
+  let result;
+  try {
+    result = await callAPI('POST', { action:'check_game_answer', game:'codebreaker', userId, questionId:gamePool[currentQIndex].questionId, answer:realKey });
+    if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
+  } catch (e) {
+    isLocked = false;
+    startTimer(remaining);
+    alert('ตรวจคำตอบไม่สำเร็จ: ' + e.message);
+    return;
+  }
+
+  if (result.isCorrect) {
     row.classList.add('cut');
     explodeBomb("คุณเผลอตัดสายที่ถูกต้องไป!");
   } else {
     row.classList.add('cut');
     wiresCutCount++;
+    
+    document.getElementById('wires-wrap').classList.add('shake');
+    setTimeout(() => { document.getElementById('wires-wrap').classList.remove('shake'); }, 500);
     
     const totalWrongWires = Array.from(document.querySelectorAll('.wire-row')).filter(r => r.style.display !== 'none').length - 1;
     
@@ -317,8 +358,8 @@ async function cutWire(index) {
       setTimeout(() => {
         currentQIndex++;
         loadNextBomb();
-      }, 800);
-    }
+      }, 600);
+    } else { isLocked = false; startTimer(remaining); }
   }
 }
 
@@ -338,8 +379,9 @@ function explodeBomb(reason) {
     document.getElementById('end-ui').classList.remove('hidden');
     document.getElementById('end-score').textContent = score;
     
-    if (secureRound) {
-      securePay().catch(secureError);
+    if (score > 0) {
+      callAPI('POST', { action: 'submit_codebreaker_score', userId: userId, defusedCount: score })
+        .catch(e => console.error(e));
     }
   }, 1500);
 }
@@ -378,15 +420,17 @@ async function loadLeaderboardData() {
       res.leaderboard.forEach((e, i) => {
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
         const isMe = e.userId === userId ? 'color:var(--red); font-weight:800;' : '';
+        const pic = e.pictureUrl || 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
         
         list.innerHTML += `
           <div class="lb-item">
             <div style="font-size:16px; font-weight:800; width:30px; color:#aaa;">${medal}</div>
+            <img src="${pic}" class="lb-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
             <div style="flex:1; ${isMe}">
-              <div>${UnitSchool.escapeHtml(e.fullName)}</div>
-              <div style="font-size:11px; color:#666;">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
+              <div>${escHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:#666;">${escHtml(e.rank)} ${escHtml(e.position)}</div>
             </div>
-            <div style="font-size:18px; font-weight:800; color:var(--green); font-family:monospace;">${UnitSchool.escapeHtml(e.defusedCount)}</div>
+            <div style="font-size:18px; font-weight:800; color:var(--green); font-family:monospace;">${e.defusedCount}</div>
           </div>
         `;
       });
@@ -398,9 +442,27 @@ async function loadLeaderboardData() {
   }
 }
 
-async function callAPI(method,params,timeoutMs=30000) {
- const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
- if(r.status==='error') throw new Error(r.message);return r;
+async function callAPI(method, params, timeoutMs=20000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
+    if (method === 'GET') {
+      url += '?' + new URLSearchParams(params).toString();
+      opts.method = 'GET';
+    } else {
+      opts.method  = 'POST';
+      opts.headers = { 'Content-Type':'text/plain' };
+      opts.body    = JSON.stringify(params);
+    }
+    const resp = await fetch(url, opts);
+    clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } catch(e) {
+    clearTimeout(tid);
+    throw e;
+  }
 }
 
 init();

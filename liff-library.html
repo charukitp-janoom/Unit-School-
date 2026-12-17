@@ -3,200 +3,536 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>คลังตำราและยุทโธปกรณ์</title>
+<title>คลังความรู้ | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Tactical Theme */
-  --primary: #2e7d32; 
-  --primary-dark: #1b5e20;
-  --secondary: #ffca28;
-  --bg: #0a0a0a; --surface: #121212; --surf2: #1e1e1e;
-  --border: #333333; --text: #e0e0e0; --muted: #888888;
-  
-  --pdf: #ff5252;    /* Red for PDF */
-  --video: #ffca28;  /* Gold for Video */
-  --link: #4caf50;   /* Green for Links */
+  --bg: #0b0c10; --surface: #1f2833; --border: #30363d;
+  --primary: #4fc3f7; --primary-dark: #0288d1;
+  --text: #e6edf3; --muted: #8b949e;
+  --pdf: #f85149; --video: #ff9800; --link: #2ea043;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
 
-/* Background effect */
-.bg-grid { position: fixed; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px); background-size: 20px 20px; z-index: -1;}
-
-/* Loaders */
-.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
-.spinner { width: 45px; height: 45px; border: 4px solid var(--border); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
+/* ─── Overlays ─── */
+.ov { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; padding: 20px; text-align: center; }
+.hidden { display: none !important; }
+.spinner { width: 50px; height: 50px; border: 3px solid rgba(79,195,247,0.1); border-top: 3px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.hidden { display: none !important; opacity: 0; pointer-events: none; }
 
-/* Custom Modal Alert */
-.ca-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s; backdrop-filter: blur(3px);}
-.ca-ov.active { opacity: 1; pointer-events: auto; }
-.ca-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 320px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-.ca-ov.active .ca-box { transform: scale(1); }
-.ca-icon { font-size: 60px; margin-bottom: 15px; line-height: 1; }
-.ca-title { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 10px; text-transform: uppercase;}
-.ca-msg { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
-.ca-btn { width: 100%; padding: 12px 0; border-radius: 10px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; transition: 0.2s; border: none; background: var(--primary); color: #fff; box-shadow: 0 4px 15px rgba(46,125,50,0.3);}
-.ca-btn:active { transform: scale(0.96); box-shadow: none;}
+/* ─── Header ─── */
+.header { background: linear-gradient(135deg, #0d47a1, #1565c0); padding: 20px; text-align: center; border-bottom: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+.header-title { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 5px; }
+.header-sub { font-size: 13px; color: rgba(255,255,255,0.7); }
 
-/* UI Structure */
-.top-bar { background: var(--surface); padding: 16px 20px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5);}
-.t-app { font-weight: 800; font-size: 18px; color: var(--secondary); display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 1px;}
-.t-close { background: transparent; border: 1px solid var(--border); color: var(--text); font-family: 'Sarabun'; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+/* ─── Search & Filter ─── */
+.toolbar { padding: 16px; background: var(--surface); position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border); }
+.search-box {
+  width: 100%; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 16px; color: var(--text);
+  font-family: 'Sarabun', sans-serif; font-size: 15px; outline: none;
+  margin-bottom: 12px; transition: border-color 0.2s;
+}
+.search-box:focus { border-color: var(--primary); }
 
-.filter-bar { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); }
-.filter-bar::-webkit-scrollbar { display: none; }
-.f-btn { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer; white-space: nowrap; transition: 0.2s; }
-.f-btn.active { background: rgba(46,125,50,0.15); border-color: var(--primary); color: var(--primary); }
+.tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 0 0 auto; padding: 8px 16px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 20px;
+  font-size: 13px; font-weight: 700; color: var(--muted);
+  cursor: pointer; transition: 0.2s; user-select: none;
+}
+.tab.active { background: rgba(79,195,247,0.15); border-color: var(--primary); color: var(--primary); }
 
-.main-area { flex: 1; padding: 16px; overflow-y: auto; }
-.grid-lib { display: grid; grid-template-columns: 1fr; gap: 12px; }
+/* ─── Content List ─── */
+.content-area { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; display: flex; gap: 14px;
+  align-items: center; cursor: pointer; transition: 0.2s;
+  /* [FIX] เพิ่ม user-select:none กัน text highlight เมื่อกดเร็ว */
+  user-select: none;
+}
+.card:active { transform: scale(0.98); background: rgba(255,255,255,0.05); }
 
-/* Cards */
-.lib-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; gap: 14px; align-items: center; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.2);}
-.lib-card:active { transform: scale(0.98); background: var(--surf2); }
-.icon-box { width: 45px; height: 45px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; color: #fff;}
-.icon-pdf { background: linear-gradient(135deg, var(--pdf), #b71c1c); box-shadow: 0 4px 10px rgba(255,82,82,0.3);}
-.icon-video { background: linear-gradient(135deg, var(--video), #f57f17); box-shadow: 0 4px 10px rgba(255,202,40,0.3);}
-.icon-link { background: linear-gradient(135deg, var(--link), #1b5e20); box-shadow: 0 4px 10px rgba(76,175,80,0.3);}
+.card-icon { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+.card.t-pdf   .card-icon { background: rgba(248,81,73,0.15);  color: var(--pdf); }
+.card.t-video .card-icon { background: rgba(255,152,0,0.15);  color: var(--video); }
+.card.t-link  .card-icon { background: rgba(46,160,67,0.15);  color: var(--link); }
 
-.lib-content { flex: 1; overflow: hidden; }
-.lib-title { font-weight: 700; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
-.lib-cat { font-size: 11px; font-weight: 800; color: var(--muted); background: var(--bg); padding: 2px 6px; border-radius: 4px; display: inline-block; border: 1px solid var(--border);}
+.card-info { flex: 1; overflow: hidden; }
+.card-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-meta  { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; background: var(--bg); border: 1px solid var(--border); }
 
-/* Video Modal */
-.modal-video { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: 0.3s; padding: 20px; }
-.modal-video.show { opacity: 1; pointer-events: auto; }
-.video-wrap { width: 100%; max-width: 600px; aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.8); border: 1px solid var(--border);}
-.close-btn { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.1); border: none; color: #fff; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(4px); transition: 0.2s;}
-.close-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.2); }
+.empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+
+/* ─── Video Modal ─── */
+/*
+ * [FIX] แก้ event detection ของ overlay
+ * ใช้ pointer-events + data attribute แทนการเช็ก className
+ */
+.modal-video-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+  z-index: 1000; display: flex; align-items: center;
+  justify-content: center; padding: 20px;
+  /* [FIX] เพิ่ม cursor เพื่อบอก user ว่าคลิกที่นี่เพื่อปิด */
+  cursor: pointer;
+}
+.modal-video-container {
+  width: 100%; max-width: 600px;
+  display: flex; flex-direction: column; gap: 10px;
+  /* [FIX] กันการ bubble event จาก container ไป overlay */
+  cursor: default;
+}
+.close-btn { align-self: flex-end; background: transparent; border: none; color: #fff; font-size: 36px; cursor: pointer; line-height: 1; padding: 4px 8px; }
+.video-wrapper {
+  position: relative; width: 100%; padding-bottom: 56.25%; height: 0;
+  border-radius: 12px; overflow: hidden;
+  background: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+.video-wrapper iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+
+/* ─── PDF viewer inside the LIFF page ─── */
+.modal-pdf-bg { position: fixed; inset: 0; z-index: 1001; background: var(--bg); display: flex; flex-direction: column; }
+.pdf-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.pdf-toolbar button { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.pdf-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.pdf-help { padding: 8px 12px; text-align: center; color: var(--muted); font-size: 12px; }
+
+/* ─── Error State ─── */
+.error-box { background: rgba(248,81,73,0.1); border: 1px solid rgba(248,81,73,0.3); border-radius: 12px; padding: 20px; text-align: center; margin: 20px; }
+.retry-btn { margin-top: 12px; padding: 10px 24px; background: var(--primary); color: #000; border: none; border-radius: 8px; font-size: 15px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; }
 </style>
-<script src="unit-school-client.js"></script>
 </head>
 <body>
-<div class="bg-grid"></div>
 
-<!-- Loading -->
+<!-- Loading Overlay -->
 <div id="ov-load" class="ov">
   <div class="spinner"></div>
-  <div style="color:var(--muted); font-weight:700;">กำลังรวบรวมยุทโธปกรณ์...</div>
+  <div style="font-weight:800; color:var(--text);">กำลังดึงคลังความรู้...</div>
 </div>
 
-<!-- Custom Alert -->
-<div id="custom-alert" class="ca-ov">
-  <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
-    <button class="ca-btn" onclick="document.getElementById('custom-alert').classList.remove('active')">รับทราบ</button>
+<!-- Main Header -->
+<div class="header">
+  <div class="header-title">📚 คลังความรู้ดิจิทัล</div>
+  <div class="header-sub">กองพันทหารปืนใหญ่ที่ 5 (ป.5 พัน.5)</div>
+</div>
+
+<!-- Search & Category Filter -->
+<div class="toolbar">
+  <!-- [FIX] เอา onkeyup inline ออก ใช้ addEventListener แทน + debounce -->
+  <input type="text" class="search-box" id="search-inp" placeholder="🔍 ค้นหาหัวข้อ หรือ รายวิชา...">
+  <div class="tabs" id="category-tabs">
+    <!-- Categories inserted by JS -->
   </div>
 </div>
 
-<div class="top-bar">
-  <div class="t-app">📚 คลังตำราและยุทโธปกรณ์</div>
-  <button class="t-close" onclick="liff.closeWindow()">กลับศูนย์ข้อมูล</button>
+<!-- Material List -->
+<div class="content-area" id="material-list">
+  <!-- Items inserted by JS -->
 </div>
 
-<div class="filter-bar" id="filter-bar">
-  <!-- Categories injected here -->
-</div>
-
-<div class="main-area">
-  <div class="grid-lib" id="lib-list"></div>
-</div>
-
-<!-- Video Modal -->
-<div id="modal-video" class="modal-video" onclick="closeVideo(event)">
-  <button class="close-btn" onclick="closeVideo(event)">✕</button>
-  <div class="video-wrap">
-    <iframe id="video-frame" width="100%" height="100%" src="" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+<!-- Video Player Modal -->
+<!--
+  [FIX] เพิ่ม data-overlay="true" บน overlay ไว้เช็กว่าคลิกที่ตัว overlay เอง
+  แทนการเช็ก className ซึ่งมีโอกาสผิดพลาด
+-->
+<div id="modal-video" class="modal-video-bg hidden" data-overlay="true">
+  <div class="modal-video-container">
+    <button class="close-btn" id="close-video-btn" aria-label="ปิดวิดีโอ">&times;</button>
+    <div class="video-wrapper">
+      <iframe id="video-frame" allowfullscreen allow="autoplay; encrypted-media" title="วิดีโอสื่อการสอน"></iframe>
+    </div>
   </div>
+</div>
+
+<!-- PDF and websites stay on this LIFF page when the source permits embedding. -->
+<div id="modal-pdf" class="modal-pdf-bg hidden" role="dialog" aria-modal="true" aria-label="สื่อความรู้">
+  <div class="pdf-toolbar">
+    <button id="close-pdf-btn" type="button" aria-label="กลับไปคลังความรู้">← กลับ</button>
+    <div id="pdf-title" class="pdf-title">เอกสาร PDF</div>
+    <button id="open-pdf-in-line-btn" type="button">เปิดใน LINE</button>
+  </div>
+  <iframe id="pdf-frame" class="pdf-frame" title="สื่อความรู้"></iframe>
+  <div id="embed-help" class="pdf-help">หากสื่อไม่แสดง ให้กด “เปิดใน LINE”</div>
 </div>
 
 <script>
-const LIFF_ID = '2009717287-o7MWqsbp'; // << [ใส่ LIFF ID ของหน้า Library]
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
+/* ════════════════════════════════════════════════════════
+   CONFIG — เปลี่ยนเฉพาะ 2 บรรทัดนี้
+   ════════════════════════════════════════════════════════ */
+const LIFF_ID = '2009717287-o7MWqsbp';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKKawrK__-fSv-6z_GVziGlx0FIlZax-bkOirlxeecBjJqFlKB0lc26t5pifqqVP5Wvw/exec';
 
-let materials = [];
-let currentFilter = 'ALL';
+/* ════════════════════════════════════════════════════════
+   STATE
+   ════════════════════════════════════════════════════════ */
+/** @type {Array<{id:string, title:string, category:string, type:string, url:string}>} */
+let allMaterials  = [];
+let activeCategory = 'ALL';
 
-function customAlert(msg, title="แจ้งเตือน", icon="⚠️") {
-  document.getElementById('ca-icon').textContent = icon;
-  document.getElementById('ca-title').textContent = title;
-  document.getElementById('ca-msg').textContent = msg;
-  document.getElementById('custom-alert').classList.add('active');
-}
+/*
+ * [FIX] เปลี่ยน _mMap จาก index→object เป็น Map<id→object>
+ * เดิม: ถ้า filter เปลี่ยน index ใหม่อาจชนกับ onclick ที่ DOM bind ไว้
+ * ใหม่: ผูก data-id กับ card แล้ว lookup จาก Map เสมอ (ปลอดภัยกว่า)
+ */
+const materialMap = new Map();
 
+/* debounce timer สำหรับ search */
+let searchDebounceTimer = null;
+
+/* ════════════════════════════════════════════════════════
+   INIT
+   ════════════════════════════════════════════════════════ */
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
-    
-    const res = await callAPI('GET', { action: 'get_library_data' });
-    if (res.status === 'error') throw new Error(res.message);
-    
-    materials = res.materials || [];
-    renderFilters();
-    renderList();
-    
-    document.getElementById('ov-load').classList.add('hidden');
-  } catch(e) {
-    document.getElementById('ov-load').classList.add('hidden');
-    customAlert(e.message, 'การเชื่อมต่อขัดข้อง', '📡');
+    await fetchData();
+  } catch (e) {
+    showError('เริ่มต้นระบบล้มเหลว: ' + e.message);
   }
 }
 
-function renderFilters(){const bar=document.getElementById('filter-bar');bar.replaceChildren();['ALL',...new Set(materials.map(m=>m.category||'ทั่วไป'))].forEach(c=>{const b=UnitSchool.element('button','f-btn',c==='ALL'?'ทั้งหมด':c);b.addEventListener('click',()=>setFilter(c,b));bar.append(b)});}
+/* ════════════════════════════════════════════════════════
+   DATA FETCHING
+   ════════════════════════════════════════════════════════ */
+async function fetchData() {
+  // แสดง loading overlay
+  const ovLoad = document.getElementById('ov-load');
+  ovLoad.classList.remove('hidden');
 
-function setFilter(cat, el) {
-  currentFilter = cat;
-  document.querySelectorAll('.f-btn').forEach(b => b.classList.remove('active'));
-  el.classList.add('active');
-  renderList();
+  try {
+    const data = await callAPI('GET', { action: 'get_library_data' });
+    if (data.status === 'error') throw new Error(data.message);
+
+    allMaterials = (data.materials || []).map((m, i) => ({
+      // [FIX] สร้าง stable id จาก index ถ้า backend ไม่ส่ง id มา
+      id: m.id ?? `mat-${i}`,
+      title:    m.title    || '(ไม่มีชื่อ)',
+      category: m.category || 'ทั่วไป',
+      type:     m.type     || 'link',
+      url:      m.url      || '',
+    }));
+
+    renderCategories();
+    filterData();
+    ovLoad.classList.add('hidden');
+  } catch (e) {
+    showError('ไม่สามารถเชื่อมต่อฐานข้อมูลได้: ' + e.message, true);
+  }
 }
 
-function renderList(){const list=document.getElementById('lib-list');list.replaceChildren();materials.filter(m=>currentFilter==='ALL'||m.category===currentFilter).forEach(m=>{const card=UnitSchool.element('div','lib-card');card.append(UnitSchool.element('div','lib-title',m.title),UnitSchool.element('div','lib-cat',m.category));card.addEventListener('click',()=>handleItemClick(m.type,m.url));list.append(card)});}
+/* ════════════════════════════════════════════════════════
+   RENDER CATEGORIES
+   ════════════════════════════════════════════════════════ */
+function renderCategories() {
+  const tabsContainer = document.getElementById('category-tabs');
+  // ดึง unique categories ตามลำดับที่ปรากฏ
+  const categories = [...new Set(allMaterials.map(m => m.category))];
 
-function handleItemClick(type, url) { url=UnitSchool.safeUrl(url); if(!url)return;
-  if (type === 'VIDEO') {
-    // แยก YouTube ID แล้วสร้าง Embed URL
-    let videoId = '';
-    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/);
-    if (match && match[1]) { videoId = match[1]; }
-    
-    if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-      document.getElementById('video-frame').src = `https://www.youtube.com/embed/${videoId}?autoplay=1`;
-      document.getElementById('modal-video').classList.add('show');
-    } else {
-      openMaterial(url);
+  let html = `<div class="tab active" data-cat="ALL">🏷️ ทั้งหมด</div>`;
+  categories.forEach(cat => {
+    html += `<div class="tab" data-cat="${escapeAttr(cat)}">${escapeHtml(cat)}</div>`;
+  });
+  tabsContainer.innerHTML = html;
+
+  // [FIX] ผูก event listener ผ่าน delegation แทน onclick inline
+  tabsContainer.addEventListener('click', e => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    tabsContainer.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeCategory = tab.dataset.cat;
+    filterData();
+  });
+}
+
+/* ════════════════════════════════════════════════════════
+   FILTER & RENDER LIST
+   ════════════════════════════════════════════════════════ */
+function filterData() {
+  const query = (document.getElementById('search-inp').value || '').toLowerCase().trim();
+  const listContainer = document.getElementById('material-list');
+
+  const filtered = allMaterials.filter(m => {
+    const matchCat    = activeCategory === 'ALL' || m.category === activeCategory;
+    const matchSearch = !query
+      || m.title.toLowerCase().includes(query)
+      || m.category.toLowerCase().includes(query);
+    return matchCat && matchSearch;
+  });
+
+  // [FIX] ล้าง materialMap ทุกครั้งที่ re-render
+  materialMap.clear();
+
+  if (filtered.length === 0) {
+    listContainer.innerHTML = `<div class="empty-state">❌ ไม่พบข้อมูลที่ค้นหา</div>`;
+    return;
+  }
+
+  // สร้าง HTML และ populate map พร้อมกัน
+  listContainer.innerHTML = filtered.map(m => {
+    materialMap.set(m.id, m);
+
+    const typeUpper = m.type.toUpperCase();
+    const typeClass = typeUpper === 'PDF' ? 't-pdf' : typeUpper === 'VIDEO' ? 't-video' : 't-link';
+    const icon      = typeUpper === 'PDF' ? '📄' : typeUpper === 'VIDEO' ? '🎥' : '🔗';
+
+    // [FIX] ใช้ data-id แทน closure index เพื่อความปลอดภัย
+    return `
+      <div class="card ${typeClass}" data-id="${escapeAttr(m.id)}" role="button" tabindex="0" aria-label="${escapeAttr(m.title)}">
+        <div class="card-icon">${icon}</div>
+        <div class="card-info">
+          <div class="card-title">${escapeHtml(m.title)}</div>
+          <div class="card-meta">
+            <span class="badge">${escapeHtml(typeUpper)}</span>
+            <span>${escapeHtml(m.category)}</span>
+          </div>
+        </div>
+        <div style="color:var(--muted); font-size:18px;" aria-hidden="true">›</div>
+      </div>
+    `;
+  }).join('');
+
+  // [FIX] ผูก click ผ่าน event delegation บน container
+  // (ปลอดภัยกว่า onclick inline และไม่เกิด memory leak)
+  listContainer.onclick = null; // reset ก่อน
+  listContainer.addEventListener('click', handleCardClick, { once: false });
+}
+
+function handleCardClick(e) {
+  const card = e.target.closest('.card[data-id]');
+  if (!card) return;
+
+  const mat = materialMap.get(card.dataset.id);
+  if (!mat) return;
+
+  openMaterial(mat.url, mat.type.toUpperCase(), mat.title);
+}
+
+/* ════════════════════════════════════════════════════════
+   OPEN MATERIAL
+   ════════════════════════════════════════════════════════ */
+function openMaterial(url, type, title) {
+  // [FIX] ตรวจสอบ URL เบื้องต้นก่อนเปิด
+  if (!url || !isValidUrl(url)) {
+    alert('ลิงก์นี้ไม่ถูกต้อง กรุณาแจ้งแอดมิน');
+    return;
+  }
+
+  if (type === 'PDF') {
+    openEmbeddedMaterial(url, title, true);
+  } else if (type === 'VIDEO') {
+    const embedUrl = toEmbedUrl(url);
+    if (!embedUrl) {
+      // ถ้าแปลง embed ไม่ได้ (ไม่ใช่ YouTube) ให้เปิดเบราว์เซอร์ปกติ
+      liff.openWindow({ url, external: true });
+      return;
     }
-  } else if(type === 'PDF') { const frame=document.getElementById('video-frame');frame.src=UnitSchool.pdfUrl(url);document.getElementById('modal-video').classList.add('show'); } else {
-    openMaterial(url);
+    document.getElementById('video-frame').src = embedUrl;
+    document.getElementById('modal-video').classList.remove('hidden');
+  } else {
+    openEmbeddedMaterial(url, title, false);
   }
 }
 
-function closeVideo(e) {
-  if (e && e.target.id !== 'modal-video' && e.target.className !== 'close-btn') return;
-  document.getElementById('video-frame').src = ''; 
-  document.getElementById('modal-video').classList.remove('show');
+function pdfEmbedUrl(url) {
+  const u = new URL(url);
+  if (u.hostname === 'drive.google.com') {
+    const match = u.pathname.match(/^\/file\/d\/([^/]+)/);
+    const id = match ? match[1] : u.searchParams.get('id');
+    if (id && /^[\w-]+$/.test(id)) return `https://drive.google.com/file/d/${id}/preview`;
+  }
+  return url;
 }
 
+function openEmbeddedMaterial(url, title, isPdf) {
+  document.getElementById('pdf-title').textContent = title || (isPdf ? 'เอกสาร PDF' : 'เว็บไซต์');
+  document.getElementById('embed-help').textContent = isPdf
+    ? 'หากเอกสารไม่แสดง ให้กด “เปิดใน LINE”'
+    : 'หากเว็บไซต์ไม่แสดง อาจไม่อนุญาตให้ฝังหน้าเว็บ ให้กด “เปิดใน LINE”';
+  document.getElementById('pdf-frame').src = isPdf ? pdfEmbedUrl(url) : url;
+  document.getElementById('open-pdf-in-line-btn').onclick = () => liff.openWindow({ url, external: false });
+  document.getElementById('modal-pdf').classList.remove('hidden');
+}
+
+function closeEmbeddedMaterial() {
+  document.getElementById('modal-pdf').classList.add('hidden');
+  document.getElementById('pdf-frame').src = 'about:blank';
+  document.getElementById('open-pdf-in-line-btn').onclick = null;
+}
+
+document.getElementById('close-pdf-btn').addEventListener('click', closeEmbeddedMaterial);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('modal-pdf').classList.contains('hidden')) closeEmbeddedMaterial();
+});
+
+/**
+ * [FIX] แปลง YouTube URL หลายรูปแบบ → embed URL
+ * รองรับ: watch?v=, youtu.be/, /shorts/, /live/, /embed/
+ * @param {string} url
+ * @returns {string|null} embed URL หรือ null ถ้าไม่ใช่ YouTube
+ */
+function toEmbedUrl(url) {
+  try {
+    const u = new URL(url);
+    let videoId = null;
+
+    if (u.hostname.includes('youtube.com')) {
+      videoId = u.searchParams.get('v')                          // watch?v=
+        || (u.pathname.match(/\/(?:embed|shorts|live)\/([^/?#]+)/) || [])[1] // /embed/ /shorts/ /live/
+        || null;
+    } else if (u.hostname === 'youtu.be') {
+      videoId = u.pathname.slice(1).split('?')[0];               // youtu.be/ID
+    }
+
+    if (!videoId) return null;
+    return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
+  } catch {
+    return null;
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   VIDEO MODAL
+   ════════════════════════════════════════════════════════ */
+/*
+ * [FIX] แก้ logic ปิด modal ทั้งหมด
+ * เดิม: เช็ก e.target.id และ className แบบ blacklist → ปิดไม่ได้เมื่อคลิก overlay
+ * ใหม่: เช็ก data-overlay="true" บน element ที่ถูกคลิก (whitelist ชัดเจน)
+ */
+function setupVideoModal() {
+  const overlay   = document.getElementById('modal-video');
+  const closeBtn  = document.getElementById('close-video-btn');
+  const frame     = document.getElementById('video-frame');
+
+  // คลิกที่ overlay (พื้นหลังสีดำ)
+  overlay.addEventListener('click', e => {
+    // [FIX] ตรวจสอบว่าคลิกที่ overlay ตรงๆ ไม่ใช่ child element
+    if (e.target === overlay) {
+      closeVideoModal(frame, overlay);
+    }
+  });
+
+  // คลิกปุ่ม ×
+  closeBtn.addEventListener('click', () => closeVideoModal(frame, overlay));
+
+  // [FIX] กด Escape เพื่อปิด (UX เพิ่มเติม)
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !overlay.classList.contains('hidden')) {
+      closeVideoModal(frame, overlay);
+    }
+  });
+}
+
+function closeVideoModal(frame, overlay) {
+  // [FIX] ล้าง src iframe เพื่อหยุดวิดีโอทันที (กัน autoplay ค้าง)
+  frame   = frame   || document.getElementById('video-frame');
+  overlay = overlay || document.getElementById('modal-video');
+  frame.src = '';
+  overlay.classList.add('hidden');
+}
+
+/* ════════════════════════════════════════════════════════
+   UTILITIES
+   ════════════════════════════════════════════════════════ */
+/** Escape HTML entities กัน XSS */
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str == null) return '';
   return String(str).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 }
 
-function openMaterial(url) {
-  liff.openWindow({ url: UnitSchool.safeUrl(url), external: true });
+/** Escape สำหรับใส่ใน HTML attribute */
+function escapeAttr(str) {
+  if (str == null) return '';
+  return String(str).replace(/[&"'<>]/g, c => ({
+    '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;'
+  }[c]));
 }
 
-async function callAPI(method, params, timeoutMs=20000) { return UnitSchool.request(GAS_URL, method, params, timeoutMs); }
+/** ตรวจสอบ URL ว่าถูกรูปแบบ และเป็น http/https */
+function isValidUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
+/** แสดง error state บน loading overlay */
+function showError(msg, canRetry = false) {
+  const el = document.getElementById('ov-load');
+  el.classList.remove('hidden');
+  el.innerHTML = `
+    <div style="font-size:40px; margin-bottom:10px;">⚠️</div>
+    <p style="color:#f85149; margin-bottom:16px;">${escapeHtml(msg)}</p>
+    ${canRetry ? `<button onclick="fetchData()" style="padding:10px 20px; background:var(--primary); color:#000; border:none; border-radius:8px; font-size:15px; font-weight:800; font-family:'Sarabun'; cursor:pointer; margin-bottom:10px;">🔄 ลองใหม่</button><br>` : ''}
+    <button onclick="liff.closeWindow()" style="padding:10px 20px; background:var(--surface); border:1px solid var(--border); color:#fff; border-radius:8px; font-family:'Sarabun'; cursor:pointer;">ปิดหน้าต่าง</button>
+  `;
+}
+
+/* ════════════════════════════════════════════════════════
+   API HELPER
+   ════════════════════════════════════════════════════════ */
+/**
+ * เรียก GAS API พร้อม timeout และ AbortController
+ * @param {'GET'|'POST'} method
+ * @param {Object} params
+ * @param {number} timeoutMs
+ */
+async function callAPI(method, params, timeoutMs = 20000) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+
+  try {
+    let url  = GAS_URL;
+    let opts = { signal: ctrl.signal, redirect: 'follow' };
+
+    if (method === 'GET') {
+      url += '?' + new URLSearchParams(params).toString();
+      opts.method = 'GET';
+    } else {
+      opts.method  = 'POST';
+      opts.headers = { 'Content-Type': 'text/plain' };
+      opts.body    = JSON.stringify(params);
+    }
+
+    const resp = await fetch(url, opts);
+    clearTimeout(tid);
+
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } catch (e) {
+    clearTimeout(tid);
+    if (e.name === 'AbortError') throw new Error('หมดเวลาเชื่อมต่อ (timeout)');
+    throw e;
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   BOOTSTRAP
+   ════════════════════════════════════════════════════════ */
+
+// [FIX] ผูก debounce บน search input แทน onkeyup inline
+document.getElementById('search-inp').addEventListener('input', () => {
+  clearTimeout(searchDebounceTimer);
+  // รอ 300ms หลังผู้ใช้หยุดพิมพ์ค่อย filter
+  searchDebounceTimer = setTimeout(filterData, 300);
+});
+
+// ตั้ง event ของ Video Modal
+setupVideoModal();
+
+// เริ่มต้นแอป
 init();
 </script>
 </body>

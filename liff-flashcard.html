@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Unit School — Flashcard</title>
+<title>บัตรทบทวนความรู้ | ห้องเรียนอัจฉริยะ ป.5 พัน.5</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&family=IBM+Plex+Mono:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -18,406 +18,425 @@
 body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
 /* Background effect */
-.bg-glow { position: fixed; inset: 0; background: radial-gradient(circle at 50% -20%, rgba(0, 210, 255, 0.15) 0%, rgba(0,0,0,0) 70%); z-index: -1; }
+.bg-glow { position: fixed; inset: 0; background: radial-gradient(circle at 50% -20%, rgba(255,255,255,0.1) 0%, rgba(9,14,23,0) 70%); z-index: -1; pointer-events: none;}
 
-.screen { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100vh; position: absolute; inset: 0; padding: 20px; transition: 0.3s; }
-.hidden { display: none !important; opacity: 0; pointer-events: none; }
+.screen { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 500px; margin: 0 auto; height: 100%; flex: 1; padding: 20px; text-align: center; }
+.hidden { display: none !important; }
 
-/* Setup & End Screen */
-.panel-box { background: var(--panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 30px 24px; text-align: center; width: 100%; max-width: 340px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); position: relative; overflow: hidden;}
-.panel-box::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--primary); }
-.app-icon { font-size: 60px; margin-bottom: 15px; filter: drop-shadow(0 0 10px rgba(0,210,255,0.5));}
-.title { font-size: 26px; font-weight: 800; margin-bottom: 5px; color: var(--text); text-transform: uppercase; letter-spacing: 1px;}
-.subtitle { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+/* UI Elements */
+.title { font-size: 32px; font-weight: 800; color: var(--primary); margin-bottom: 5px; text-shadow: 0 0 10px rgba(255,255,255,0.2); letter-spacing: 1px;}
+.subtitle { font-size: 14px; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
 
-.btn { width: 100%; padding: 14px 16px; border-radius: 12px; font-size: 16px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; transition: 0.2s; border: none; margin-bottom: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
-.btn-primary { background: linear-gradient(135deg, var(--primary), #007bb5); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.3);}
-.btn-outline { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--text); box-shadow: none;}
-.btn:active { transform: scale(0.96); box-shadow: none;}
+/* Subject Selector */
+.subject-select { width: 100%; max-width: 320px; padding: 14px 16px; background: rgba(255,255,255,0.05); border: 2px solid var(--primary); border-radius: 12px; color: #fff; font-family: 'Sarabun', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 24px; outline: none; appearance: none; text-align: center; cursor: pointer; }
+.subject-select option { background: var(--panel); color: #fff; text-align: left; }
 
-/* Game UI */
-.top-hud { position: absolute; top: 0; left: 0; right: 0; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 10; background: linear-gradient(180deg, rgba(9,14,23,0.9) 0%, transparent 100%);}
-.hud-score { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 800; color: var(--primary); text-shadow: 0 0 10px rgba(0,210,255,0.4);}
-.hud-count { font-size: 14px; color: var(--muted); font-weight: 700; }
+.btn { background: var(--primary); color: #fff; border: none; padding: 16px 24px; border-radius: 12px; font-size: 18px; font-weight: 800; cursor: pointer; width: 100%; max-width: 320px; font-family: 'Sarabun', sans-serif; transition: 0.2s; box-shadow: 0 4px 15px rgba(255,255,255,0.1); margin-bottom: 12px; }
+.btn:active { transform: scale(0.96); }
+.btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); box-shadow: none; }
+.btn-outline:active { background: rgba(255,255,255,0.1); }
+.btn-close { background: transparent; border: none; color: var(--muted); text-decoration: underline; font-size: 14px; margin-top: 10px; box-shadow: none;}
 
-.card-container { position: relative; width: 100%; max-width: 320px; height: 420px; perspective: 1000px; margin-top: 20px;}
-.flashcard { position: absolute; width: 100%; height: 100%; background: #1c2333; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); cursor: grab; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); transform-origin: 50% 100%; user-select: none; }
-.flashcard:active { cursor: grabbing; }
+/* Top Bar */
+.game-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 0 10px;}
+.stat-box { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; font-family: 'IBM Plex Mono', monospace; }
+.score-text { color: var(--success); text-shadow: 0 0 10px rgba(0,230,118,0.5); }
+.timer-text { color: var(--primary); background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 20px; border: 1px solid var(--primary); transition: color 0.3s; }
+.timer-text.warning { color: var(--danger); border-color: var(--danger); background: rgba(255,61,0,0.1); }
 
-.fc-category { position: absolute; top: 16px; left: 16px; font-size: 11px; font-weight: 800; color: var(--primary); background: rgba(0,210,255,0.1); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(0,210,255,0.2);}
-.fc-hint { position: absolute; bottom: 16px; font-size: 12px; color: var(--muted); animation: pulse 2s infinite; }
-@keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+/* Swipe Area */
+.card-container { position: relative; width: 100%; height: 350px; margin-bottom: 30px; perspective: 1000px; display: flex; align-items: center; justify-content: center;}
+.swipe-card { position: absolute; width: 100%; height: 100%; background: var(--panel); border: 2px solid #2a3558; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform-origin: 50% 100%; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: grab; user-select: none; }
+.swipe-card:active { cursor: grabbing; transition: none; }
+.card-q { font-size: 18px; font-weight: 600; color: #fff; margin-bottom: 20px; line-height: 1.5; }
+.card-divider { width: 40px; height: 3px; background: var(--primary); margin-bottom: 20px; border-radius: 2px; }
+.card-ans { font-size: 20px; font-weight: 800; color: var(--primary); line-height: 1.4; }
 
-.fc-front { font-size: 22px; font-weight: 800; color: var(--text); }
-.fc-back { display: none; flex-direction: column; gap: 12px; width: 100%; }
-.fc-ans-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; font-size: 15px; color: var(--muted); }
-.fc-ans-correct { border-color: var(--success); color: var(--success); font-weight: 800; background: rgba(0,230,118,0.1); }
+/* Swipe Labels Overlay */
+.stamp { position: absolute; top: 30px; font-size: 32px; font-weight: 900; border: 4px solid; padding: 5px 15px; border-radius: 10px; opacity: 0; text-transform: uppercase; transform: rotate(-15deg); z-index: 10; pointer-events: none;}
+.stamp.nope { right: 20px; color: var(--danger); border-color: var(--danger); transform: rotate(15deg); }
+.stamp.yep { left: 20px; color: var(--success); border-color: var(--success); }
 
-.flashcard.flipped .fc-front { display: none; }
-.flashcard.flipped .fc-back { display: flex; }
-.flashcard.flipped .fc-hint { display: none; }
+/* Controls */
+.controls { display: flex; gap: 20px; width: 100%; justify-content: center; margin-bottom: 20px;}
+.ctrl-btn { width: 70px; height: 70px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; font-size: 30px; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+.ctrl-btn:active { transform: scale(0.9); }
+.btn-nope { background: var(--panel); border: 3px solid var(--danger); color: var(--danger); }
+.btn-yep { background: var(--panel); border: 3px solid var(--success); color: var(--success); }
 
-.controls-hud { position: absolute; bottom: 40px; left: 0; right: 0; display: flex; justify-content: center; gap: 40px; padding: 0 20px; z-index: 10;}
-.ctrl-btn { width: 64px; height: 64px; border-radius: 50%; border: none; font-size: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 10px 20px rgba(0,0,0,0.4); transition: 0.2s; color: #fff;}
-.btn-bad { background: linear-gradient(135deg, var(--danger), #b22a00); }
-.btn-good { background: linear-gradient(135deg, var(--success), #00a152); }
-.ctrl-btn:active { transform: scale(0.9) translateY(4px); box-shadow: none; }
-
-/* Leaderboard */
-.lb-container { background: var(--panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 16px; width: 100%; max-height: 50vh; overflow-y: auto; margin-bottom: 20px; text-align: left; }
-.lb-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px; border-bottom: 1px dashed rgba(255,255,255,0.1); }
+/* Leaderboard & End */
+.lb-container { background: var(--panel); border: 1px solid #2a3558; border-radius: 16px; padding: 16px; width: 100%; max-height: 60vh; overflow-y: auto; margin-bottom: 20px; text-align: left; }
+.lb-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
 .lb-item:last-child { border-bottom: none; }
-.lb-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; margin: 0 10px; border: 1px solid rgba(255,255,255,0.2);}
-
-/* Loader & Modal */
-.ov-load { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
-.spinner { width: 45px; height: 45px; border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
-
-.ca-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-.ca-ov.active { opacity: 1; pointer-events: auto; }
-.ca-box { background: var(--panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 320px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.2s; }
-.ca-ov.active .ca-box { transform: scale(1); }
-.ca-icon { font-size: 50px; margin-bottom: 15px; }
-.ca-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 10px; text-transform: uppercase;}
-.ca-msg { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
-.ca-btn { width: 100%; padding: 12px 0; border-radius: 10px; font-size: 14px; font-weight: 800; font-family: 'Sarabun'; cursor: pointer; border: none; background: var(--primary); color: #fff;}
+.lb-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; margin: 0 12px 0 6px; border: 2px solid var(--primary); flex-shrink: 0; background: #fff;}
+.end-score { font-size: 80px; font-weight: 800; color: var(--success); font-family: 'IBM Plex Mono', monospace; margin: 10px 0; text-shadow: 0 0 20px rgba(0,230,118,0.5); }
 </style>
 </head>
 <body>
 <div class="bg-glow"></div>
 
-<div id="ov-load" class="ov-load">
-  <div class="spinner"></div>
-  <div style="color:var(--muted); font-weight:700;">กำลังโหลดข้อมูล...</div>
+<!-- Loading -->
+<div id="ov-load" class="screen">
+  <div style="font-size:50px; margin-bottom:10px; animation: spin 2s infinite linear;">🌀</div>
+  <div style="color:var(--primary); font-weight:800;">กำลังสร้างแฟลชการ์ด...</div>
 </div>
 
-<div id="custom-alert" class="ca-ov">
-  <div class="ca-box">
-    <div id="ca-icon" class="ca-icon">⚠️</div>
-    <div id="ca-title" class="ca-title">แจ้งเตือน</div>
-    <div id="ca-msg" class="ca-msg">ข้อความ</div>
-    <button class="ca-btn" onclick="document.getElementById('custom-alert').classList.remove('active')">รับทราบ</button>
-  </div>
-</div>
-
-<!-- Start Screen -->
+<!-- Start -->
 <div id="start-ui" class="screen hidden">
-  <div class="panel-box">
-    <div class="app-icon">⚡</div>
-    <div class="title">แฟลชการ์ด</div>
-    <div class="subtitle">ปัดขวา "จำได้" ปัดซ้าย "จำไม่ได้"<br>ทบทวนความรู้ ยิ่งจำได้มากยิ่งได้แต้มสูง!</div>
-    
-    <button class="btn btn-primary" onclick="startGame()">▶️ เริ่มทบทวนความรู้</button>
-    <button class="btn btn-outline" onclick="showLeaderboard()">🏆 ดูทำเนียบ</button>
-    <button class="btn btn-outline" style="background:transparent; border-color:transparent; margin-top:5px; font-size:14px;" onclick="liff.closeWindow()">กลับสู่หน้าหลัก</button>
-  </div>
-</div>
-
-<!-- Game Screen -->
-<div id="game-ui" class="screen hidden" style="padding:0;">
-  <div class="top-hud">
-    <div class="hud-count" id="g-count">ใบที่ 1 / 10</div>
-    <div class="hud-score" id="g-score">0</div>
-  </div>
-
-  <div class="card-container" id="card-stack"></div>
-
-  <div class="controls-hud" id="ctrl-hud" style="display:none;">
-    <button class="ctrl-btn btn-bad" onclick="handleSwipe('left')">❌</button>
-    <button class="ctrl-btn btn-good" onclick="handleSwipe('right')">✅</button>
-  </div>
-</div>
-
-<!-- End Screen -->
-<div id="end-ui" class="screen hidden">
-  <div class="panel-box">
-    <div class="app-icon" style="font-size:60px;">🎯</div>
-    <div class="title" style="color:var(--primary);">เสร็จสิ้นการทบทวน</div>
-    <div class="subtitle" style="margin-bottom:10px;">คะแนนความจำที่คุณทำได้</div>
-    
-    <div style="font-size:50px; font-weight:800; color:var(--success); font-family:'IBM Plex Mono'; text-shadow:0 0 20px rgba(0,230,118,0.5); margin-bottom:24px;" id="end-score">0</div>
-    
-    <button class="btn btn-primary" onclick="startGame()">🔄 ทบทวนอีกครั้ง</button>
-    <button class="btn btn-outline" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ</button>
-  </div>
-</div>
-
-<!-- Leaderboard Screen -->
-<div id="lb-ui" class="screen hidden">
-  <div class="title" style="font-size:22px; margin-bottom:5px;">🏆 ทำเนียบยอดฝีมือ</div>
-  <div class="subtitle">จัดอันดับจากคะแนนการทบทวนสูงสุด</div>
+  <div style="font-size: 80px; margin-bottom: 10px; filter: drop-shadow(0 0 20px rgba(255,255,255,0.2));">🃏</div>
+  <div class="title">Flashcard</div>
+  <div class="subtitle"><span class="dynamic-app-name">ห้องเรียนอัจฉริยะ ป.5 พัน.5</span><br>โหมดประจัญบาน อ่านโจทย์และคำตอบ<br><b>ปัดขวาถ้าถูก (✅) / ปัดซ้ายถ้าผิด (❌)</b><br>ทำคะแนนให้มากที่สุดใน 60 วินาที!</div>
   
-  <div id="lb-loading" style="color:var(--primary); margin: 20px 0; font-weight:700;">กำลังรวบรวมข้อมูล...</div>
+  <select id="sel-subject" class="subject-select">
+    <option value="ALL">🌟 รวมทุกรายวิชา</option>
+  </select>
+
+  <button class="btn" onclick="startGame()">🚀 เริ่มประจัญบาน</button>
+  <button class="btn btn-outline" onclick="showLeaderboard()">🏆 ทำเนียบคะแนนสูงสุด</button>
+  <button class="btn-close" onclick="liff.closeWindow()">ปิดหน้าต่าง</button>
+</div>
+
+<!-- Game -->
+<div id="game-ui" class="screen hidden" style="justify-content: flex-start; padding-top: 30px;">
+  <div class="game-header">
+    <div class="stat-box">⭐ <span class="score-text" id="score-count">0</span></div>
+    <div class="stat-box timer-text" id="timer-box">⏱️ <span id="timer-count">60</span></div>
+  </div>
+
+  <div class="card-container" id="card-container"></div>
+
+  <div class="controls">
+    <button class="ctrl-btn btn-nope" onclick="handleButtonClick(false)">❌</button>
+    <button class="ctrl-btn btn-yep" onclick="handleButtonClick(true)">✅</button>
+  </div>
+  <div style="font-size: 12px; color: var(--muted);">สามารถใช้นิ้วปัดซ้าย-ขวาที่การ์ดได้</div>
+</div>
+
+<!-- End -->
+<div id="end-ui" class="screen hidden">
+  <div style="font-size: 60px; margin-bottom: 10px;">⏱️</div>
+  <div class="title" style="color:#fff;">หมดเวลา!</div>
+  <div style="color:var(--muted); margin-bottom:10px;">คุณเคลียร์การ์ดได้สำเร็จ</div>
+  <div class="end-score" id="end-score">0</div>
+  <div style="font-size: 14px; color:var(--muted); margin-bottom: 30px;">ใบ</div>
+  
+  <button class="btn" onclick="resetToStart()">🔄 เล่นอีกครั้ง</button>
+  <button class="btn btn-outline" onclick="showLeaderboardFromEnd()">🏆 ดูทำเนียบ</button>
+</div>
+
+<!-- Leaderboard -->
+<div id="lb-ui" class="screen hidden" style="justify-content: flex-start; padding-top:40px;">
+  <div class="title" style="font-size:24px;">ทำเนียบแฟลชการ์ด</div>
+  <div class="subtitle" style="margin-bottom: 16px;">จัดอันดับจากจำนวนการ์ดที่ตอบถูกใน 60 วินาที</div>
+  
+  <div id="lb-loading" style="color:var(--primary); margin: 20px 0;">กำลังตรวจสอบข้อมูล...</div>
   <div class="lb-container" id="lb-list" style="display:none;"></div>
   
-  <button class="btn btn-outline" onclick="closeLeaderboard()">← กลับสู่หน้าหลัก</button>
+  <button class="btn btn-outline" style="margin-top: auto;" onclick="closeLeaderboard()">← ย้อนกลับ</button>
 </div>
 
-<script src="unit-school-client.js"></script>
 <script>
-const LIFF_ID = '2009717287-411iVMXe'; // << [ใส่ LIFF ID ของหน้า Flashcard]
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyRhVNOnNIAkwZxrTcJOzI2nh_fmSIzI8tgbVurJoUJlDaZrR2Kovo0AydC3Qs0PNyU/exec';
+// ==============================================
+// CONFIG
+// ==============================================
+const LIFF_ID = '2009717287-411iVMXe';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKKawrK__-fSv-6z_GVziGlx0FIlZax-bkOirlxeecBjJqFlKB0lc26t5pifqqVP5Wvw/exec';
 
-let allQs = [], deck = [];
-let currentIdx = 0, score = 0, combo = 0;
-let userId = '';
+let allQs = [], currentPlayQs = [], flashcards = [], currentIndex = 0, score = 0, userId = '';
+let appConfig = null;
+
+const TIME_LIMIT = 60;
+let timeLeft = 60;
+let timerInterval = null;
+let startTimestamp = 0;
+
+let startX = 0, currentX = 0;
+let isDragging = false, isSwiping = false; 
 let currentCardEl = null;
 
-// Touch Drag Logic
-let startX = 0, startY = 0, currentX = 0, currentY = 0;
-let isDragging = false, isFlipped = false;
-let dragListenersBound = false;
 
-function customAlert(msg) {
-  document.getElementById('ca-msg').textContent = msg;
-  document.getElementById('custom-alert').classList.add('active');
+function escHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-
-let secureRound=null,secureBusy=false;
-async function secureBegin(){secureRound=await callAPI('POST',{action:'begin_game',mode:'flashcard'});allQs=secureRound.questions;}
-async function secureAnswer(q,answer){const r=await callAPI('POST',{action:'check_game_answer',roundToken:secureRound.roundToken,questionId:q.questionId,answer});secureRound=r;return r;}
-async function secureHint(operation){const r=await callAPI('POST',{action:'get_game_hint',roundToken:secureRound.roundToken,questionId:secureRound.question.questionId,operation});if(r.roundToken)secureRound=r;return r;}
-async function securePay(){return callAPI('POST',{action:'submit_flashcard_score',roundToken:secureRound.roundToken});}
-function secureError(e){secureBusy=false;alert('เชื่อมต่อไม่สำเร็จ: '+e.message);}
+function showNoQError() {
+  const ov = document.getElementById('ov-load');
+  ov.innerHTML = '<div style="font-size:40px;margin-bottom:15px;">⚠️</div><h2 style="margin-bottom:10px;">ไม่พบข้อสอบในวิชานี้</h2><p style="margin-bottom:20px;opacity:0.7;">กรุณาเลือกวิชาอื่น หรือ &quot;รวมทุกรายวิชา&quot;</p><button onclick="document.getElementById(\'ov-load\').classList.add(\'hidden\')" style="padding:12px 24px;border-radius:10px;border:none;font-size:16px;font-weight:800;font-family:\'Sarabun\',sans-serif;cursor:pointer;">ตกลง</button>';
+  ov.classList.remove('hidden');
+}
 
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
-    userId = (await liff.getProfile()).userId;
-    allQs = []; // Questions are obtained only when a server round starts.
+    const [configRes, profile] = await Promise.all([
+      callAPI('GET', { action: 'get_config' }), liff.getProfile(),
+    ]);
+    if(configRes.status === 'ok') { appConfig = configRes.config; applyTemplate(appConfig); }
+
+    userId = profile.userId;
+    const data = await callAPI('GET', { action:'get_game_questions', game:'flashcard', userId: userId });
+    if (data.status === 'error') throw new Error(data.message);
+
+    allQs = data.questions || [];
+    if (allQs.length === 0) throw new Error('ยังไม่มีข้อสอบที่เปิดใช้งาน กรุณาให้ผู้ดูแลเพิ่มหรือเปิดข้อสอบ');
+
+    populateSubjectSelect(allQs, 'sel-subject');
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
   } catch(e) {
-    document.getElementById('ov-load').innerHTML = `<div style="font-size:50px;">⚠️</div><p style="color:var(--danger); margin-top:10px;">${UnitSchool.escapeHtml(e.message)}</p>`;
+    document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--danger);">ผิดพลาด</h2><p style="color:var(--muted);">${escHtml(e.message)}</p>`;
   }
 }
 
-async function startGame() {
-  if(secureBusy)return;secureBusy=true;try{await secureBegin();}catch(e){secureError(e);return;}secureBusy=false;
+function applyTemplate(c) {
+  if(!c) return;
+  document.documentElement.style.setProperty('--config-primary', c.colorPrimary);
+  document.title = "แฟลชการ์ด - " + c.appName;
+  document.querySelectorAll('.dynamic-app-name').forEach(el => el.textContent = c.appName);
+}
+
+function populateSubjectSelect(qs, selectId) {
+  const select = document.getElementById(selectId);
+  const categories = [...new Set(qs.map(q => q.category || 'ทั่วไป'))];
+  let html = '<option value="ALL">🌟 รวมทุกรายวิชา</option>';
+  categories.forEach(c => {
+    const count = qs.filter(q => (q.category||'ทั่วไป') === c).length;
+    html += `<option value="${c}">${c} (${count} ข้อ)</option>`;
+  });
+  select.innerHTML = html;
+}
+
+function generateFlashcards() {
+  flashcards = [];
+  let tempArr = [...currentPlayQs].sort(() => Math.random() - 0.5); 
+  
+  tempArr.forEach(q => {
+    const choiceKey = q.flashcardChoiceKey;
+    if (!choiceKey || !q.choices[choiceKey]) return;
+    flashcards.push({ qText:q.questionText, ansText:q.choices[choiceKey], questionId:q.questionId, choiceKey });
+  });
+}
+
+function startGame() {
+  const subj = document.getElementById('sel-subject').value;
+  currentPlayQs = subj === 'ALL' ? [...allQs] : allQs.filter(q => (q.category||'ทั่วไป') === subj);
+
+  if(currentPlayQs.length === 0) {
+     showNoQError(); return;
+  }
+
   document.getElementById('start-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.add('hidden');
   document.getElementById('game-ui').classList.remove('hidden');
   
-  score = 0; combo = 0; currentIdx = 0;
-  updateHud();
+  score = 0; currentIndex = 0;
+  document.getElementById('score-count').textContent = '0';
+  document.getElementById('timer-box').classList.remove('warning');
   
-  // สุ่มมา 10 ข้อสำหรับการฝึกทบทวน 1 รอบ
-  deck = [...allQs];
+  generateFlashcards(); 
+  if (!flashcards.length) {
+    document.getElementById('game-ui').classList.add('hidden');
+    document.getElementById('start-ui').classList.remove('hidden');
+    showNoQError();
+    return;
+  }
+  startTimer();
   renderCard();
 }
 
-function updateHud() {
-  document.getElementById('g-score').textContent = score;
-  document.getElementById('g-count').textContent = `ใบที่ ${Math.min(currentIdx + 1, deck.length)} / ${deck.length}`;
+function resetToStart() {
+  document.getElementById('end-ui').classList.add('hidden');
+  document.getElementById('start-ui').classList.remove('hidden');
+}
+
+function startTimer(duration = TIME_LIMIT) {
+  clearInterval(timerInterval);
+  startTimestamp = Date.now();
+  timeLeft = duration;
+  document.getElementById('timer-count').textContent = timeLeft;
+  
+  timerInterval = setInterval(() => {
+    const elapsedSecs = Math.floor((Date.now() - startTimestamp) / 1000);
+    timeLeft = Math.max(0, duration - elapsedSecs);
+    
+    document.getElementById('timer-count').textContent = timeLeft;
+    
+    if (timeLeft <= 10) document.getElementById('timer-box').classList.add('warning');
+    
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      endGame();
+    }
+  }, 200); 
 }
 
 function renderCard() {
-  const stack = document.getElementById('card-stack');
-  stack.innerHTML = '';
-  document.getElementById('ctrl-hud').style.display = 'none';
+  isSwiping = false; 
+  const container = document.getElementById('card-container');
+  container.innerHTML = '';
   
-  if (currentIdx >= deck.length) {
-    endGame();
-    return;
+  if (currentIndex >= flashcards.length) {
+    generateFlashcards(); 
+    currentIndex = 0;
   }
-  
-  updateHud();
-  isFlipped = false;
-  const q = deck[currentIdx];
-  
-  const el = document.createElement('div');
-  el.className = 'flashcard';
-  
-  let backHtml = '';
-  ['A','B','C','D'].forEach(k => {
-    if(q.choices[k]) {
-      const isAns = q.correctAnswer === k;
-      backHtml += `<div class="fc-ans-item ${isAns ? 'fc-ans-correct' : ''}">${UnitSchool.escapeHtml(q.choices[k])}</div>`;
-    }
-  });
 
-  el.innerHTML = `
-    <div class="fc-category">${UnitSchool.escapeHtml(q.category || 'ทั่วไป')}</div>
-    <div class="fc-front">${UnitSchool.escapeHtml(q.questionText)}</div>
-    <div class="fc-back">
-      <div style="font-size:13px; color:var(--muted); text-transform:uppercase; font-weight:800;">เฉลย</div>
-      ${backHtml}
-    </div>
-    <div class="fc-hint">แตะเพื่อดูเฉลย</div>
+  const cardData = flashcards[currentIndex];
+  const card = document.createElement('div');
+  card.className = 'swipe-card';
+  card.innerHTML = `
+    <div class="stamp yep" id="stamp-yep">ถูกต้อง</div>
+    <div class="stamp nope" id="stamp-nope">ผิด</div>
+    <div class="card-q">${escHtml(cardData.qText)}</div>
+    <div class="card-divider"></div>
+    <div class="card-ans">👉 ${escHtml(cardData.ansText)}</div>
   `;
   
-  // Events สำหรับพลิกไพ่ และ ลาก (Drag)
-  el.addEventListener('mousedown', dragStart);
-  el.addEventListener('touchstart', dragStart, {passive:false});
-
-  if (!dragListenersBound) {
-    dragListenersBound = true;
-    document.addEventListener('mousemove', dragMove);
-    document.addEventListener('touchmove', dragMove, {passive:false});
-
-    document.addEventListener('mouseup', dragEnd);
-    document.addEventListener('touchend', dragEnd);
-  }
-
-  stack.appendChild(el);
-  currentCardEl = el;
+  container.appendChild(card);
+  currentCardEl = card;
+  
+  card.addEventListener('touchstart', handleDragStart, {passive: true});
+  card.addEventListener('touchmove', handleDragMove, {passive: false});
+  card.addEventListener('touchend', handleDragEnd);
+  
+  card.addEventListener('mousedown', handleDragStart);
+  window.addEventListener('mousemove', handleDragMove);
+  window.addEventListener('mouseup', handleDragEnd);
 }
 
-// === Interaction Logic ===
-function dragStart(e) {
-  if(!currentCardEl) return;
-  if(e.target.closest('.ctrl-btn')) return; // อย่าบังปุ่มด้านล่าง
+function handleDragStart(e) {
+  if (!currentCardEl || isSwiping || timeLeft <= 0) return;
   isDragging = true;
-  currentCardEl.style.transition = 'none';
   startX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
-  startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+  currentCardEl.style.transition = 'none';
 }
 
-function dragMove(e) {
-  if (!isDragging || !currentCardEl || !isFlipped) return; // ต้องพลิกก่อนถึงจะปัดได้
-  e.preventDefault();
-  currentX = (e.type.includes('mouse') ? e.clientX : e.touches[0].clientX) - startX;
-  currentY = (e.type.includes('mouse') ? e.clientY : e.touches[0].clientY) - startY;
+function handleDragMove(e) {
+  if (!isDragging || !currentCardEl || isSwiping) return;
+  e.preventDefault(); 
+  currentX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+  const diff = currentX - startX;
+  const rotate = diff * 0.05;
   
-  const rotate = currentX * 0.1;
-  currentCardEl.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotate}deg)`;
-  
-  // สี Feedback ซ้าย/ขวา
-  if (currentX > 50) currentCardEl.style.boxShadow = '20px 0 30px rgba(0,230,118,0.3)';
-  else if (currentX < -50) currentCardEl.style.boxShadow = '-20px 0 30px rgba(255,61,0,0.3)';
-  else currentCardEl.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
+  currentCardEl.style.transform = `translateX(${diff}px) rotate(${rotate}deg)`;
+  document.getElementById('stamp-yep').style.opacity = diff > 50 ? diff/100 : 0;
+  document.getElementById('stamp-nope').style.opacity = diff < -50 ? Math.abs(diff)/100 : 0;
 }
 
-async function dragEnd(e) {
-  if (!isDragging || !currentCardEl) return;
+function handleDragEnd(e) {
+  if (!isDragging || !currentCardEl || isSwiping) return;
   isDragging = false;
   
-  // ถ้ายังไม่พลิก ให้ถือว่าเป็นการ Tap (คลิก) เพื่อพลิกดูเฉลย
-  if (!isFlipped && Math.abs(currentX) < 10 && Math.abs(currentY) < 10) {
-    if(secureBusy)return;secureBusy=true;try{const r=await secureHint('reveal');deck[currentIdx].correctAnswer=r.answer;currentCardEl.querySelectorAll('.fc-ans-item').forEach((el,i)=>{const k=Object.keys(deck[currentIdx].choices).filter(k=>deck[currentIdx].choices[k])[i];el.classList.toggle('fc-ans-correct',k===r.answer);});}catch(e){secureError(e);return;}secureBusy=false;
-    isFlipped = true;
-    currentCardEl.classList.add('flipped');
-    document.getElementById('ctrl-hud').style.display = 'flex'; // แสดงปุ่มให้กดง่ายๆ ด้วย
-    return;
-  }
-  
-  if (!isFlipped) return;
-
+  const diff = currentX - startX;
   currentCardEl.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
   
-  if (currentX > 100) { handleSwipe('right'); } 
-  else if (currentX < -100) { handleSwipe('left'); } 
+  if (diff > 100) swipeAction(true);
+  else if (diff < -100) swipeAction(false); 
   else {
-    // กลับมาจุดเดิม
-    currentCardEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
-    currentCardEl.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
+    currentCardEl.style.transform = `translateX(0px) rotate(0deg)`;
+    document.getElementById('stamp-yep').style.opacity = 0;
+    document.getElementById('stamp-nope').style.opacity = 0;
   }
-  currentX = 0; currentY = 0;
 }
 
-async function handleSwipe(dir) {
-  if(!currentCardEl||!isFlipped||secureBusy)return;secureBusy=true;try{await secureHint('review');}catch(e){secureError(e);return;}secureBusy=false;
-  
-  const offX = dir === 'right' ? window.innerWidth : -window.innerWidth;
-  const rot  = dir === 'right' ? 30 : -30;
-  
-  currentCardEl.style.transition = 'transform 0.4s ease-out, opacity 0.4s ease-out';
-  currentCardEl.style.transform = `translate(${offX}px, 100px) rotate(${rot}deg)`;
-  currentCardEl.style.opacity = '0';
-  
-  if (dir === 'right') {
-    combo++;
-    score = secureRound.reviewed; // fixed review credit // โบนัส Combo
-  } else {
-    combo = 0; score = secureRound.reviewed;
+function handleButtonClick(isRight) {
+  if(!currentCardEl || isSwiping || timeLeft <= 0) return;
+  currentCardEl.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+  swipeAction(isRight);
+}
+
+async function swipeAction(swipedTrue) {
+  isSwiping = true; 
+  clearInterval(timerInterval);
+  const remaining = timeLeft;
+  const cardData = flashcards[currentIndex];
+  // Animate immediately; keep the next card locked until the server checks it.
+  currentCardEl.style.transform = `translateX(${swipedTrue ? 500 : -500}px) rotate(${swipedTrue ? 30 : -30}deg)`;
+  let result;
+  try {
+    result = await callAPI('POST', { action:'check_game_answer', game:'flashcard', userId, questionId:cardData.questionId, answer:cardData.choiceKey });
+    if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
+  } catch (e) {
+    isSwiping = false;
+    currentCardEl.style.transform = 'translateX(0px) rotate(0deg)';
+    startTimer(remaining);
+    alert('ตรวจคำตอบไม่สำเร็จ: ' + e.message);
+    return;
+  }
+  if (swipedTrue === result.isCorrect) {
+    score++;
+    document.getElementById('score-count').textContent = score;
   }
   
-  currentCardEl = null;
+  currentCardEl = null; 
+  
   setTimeout(() => {
-    currentIdx++;
-    renderCard();
-  }, 400);
+    currentIndex++;
+    if(timeLeft > 0) { renderCard(); startTimer(remaining); }
+  }, 200); // เร่งความเร็วการโชว์การ์ดใบถัดไปให้ลื่นขึ้น
 }
 
 function endGame() {
+  clearInterval(timerInterval);
+  isSwiping = true;
   document.getElementById('game-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.remove('hidden');
   document.getElementById('end-score').textContent = score;
   
-  // [FIX] ส่งผลทุกครั้งที่ทบทวนจบรอบ ไม่ใช่เฉพาะตอนมีแต้ม — เพราะระบบให้เหรียญตาม
-  // "จำนวนการ์ดที่ทบทวน" ไม่ใช่แต้มที่ผู้เล่นเคลมเอง คนที่ปัดซ้ายหมด (จำไม่ได้จริงๆ)
-  // ก็ควรได้เหรียญและนับภารกิจประจำวันเหมือนกัน
-  if (deck.length > 0) {
-    securePay().catch(secureError);
+  if (score > 0) {
+    callAPI('POST', { action: 'submit_flashcard_score', userId: userId, score: score }).catch(e => console.error(e));
   }
 }
 
-// === Leaderboard Logic ===
-async function showLeaderboard() {
-  document.getElementById('start-ui').classList.add('hidden');
-  document.getElementById('lb-ui').classList.remove('hidden');
-  loadLeaderboardData();
-}
-
-function showLeaderboardFromEnd() {
-  document.getElementById('end-ui').classList.add('hidden');
-  document.getElementById('lb-ui').classList.remove('hidden');
-  loadLeaderboardData();
-}
-
-function closeLeaderboard() {
-  document.getElementById('lb-ui').classList.add('hidden');
-  document.getElementById('start-ui').classList.remove('hidden');
-}
+async function showLeaderboard() { document.getElementById('start-ui').classList.add('hidden'); document.getElementById('lb-ui').classList.remove('hidden'); loadLeaderboardData(); }
+function showLeaderboardFromEnd() { document.getElementById('end-ui').classList.add('hidden'); document.getElementById('lb-ui').classList.remove('hidden'); loadLeaderboardData(); }
+function closeLeaderboard() { document.getElementById('lb-ui').classList.add('hidden'); document.getElementById('start-ui').classList.remove('hidden'); }
 
 async function loadLeaderboardData() {
-  document.getElementById('lb-loading').style.display = 'block';
-  document.getElementById('lb-list').style.display = 'none';
-
+  document.getElementById('lb-loading').style.display = 'block'; document.getElementById('lb-list').style.display = 'none';
   try {
     const res = await callAPI('GET', { action:'get_flashcard_leaderboard' });
     if (res.status === 'error') throw new Error(res.message);
-
-    const list = document.getElementById('lb-list');
-    list.innerHTML = '';
+    const list = document.getElementById('lb-list'); list.innerHTML = '';
     
     if (res.leaderboard.length === 0) {
-      list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--muted); font-size:13px;">ยังไม่มีข้อมูลการทบทวน</div>';
+      list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--muted);">ยังไม่มีสถิติในระบบ</div>';
     } else {
       res.leaderboard.forEach((e, i) => {
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
         const isMe = e.userId === userId ? 'color:var(--primary); font-weight:800;' : '';
-        // หากผู้ใช้มีภาพโปรไฟล์ จะแสดงรูปด้วย
-        const pic = e.pictureUrl ? e.pictureUrl : 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
-        
+        const pic = e.pictureUrl || 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
+
         list.innerHTML += `
           <div class="lb-item">
             <div style="font-size:16px; font-weight:800; width:30px; color:var(--muted);">${medal}</div>
-            <img src="${UnitSchool.escapeHtml(UnitSchool.safeUrl(pic))}" class="lb-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
+            <img src="${pic}" class="lb-avatar" onerror="this.src='https://cdn-icons-png.flaticon.com/512/847/847969.png'">
             <div style="flex:1; ${isMe}">
-              <div>${UnitSchool.escapeHtml(e.fullName)}</div>
-              <div style="font-size:11px; color:#888;">${UnitSchool.escapeHtml(e.rank)} ${UnitSchool.escapeHtml(e.position)}</div>
+              <div>${escHtml(e.fullName)}</div>
+              <div style="font-size:11px; color:#555;">${escHtml(e.rank)} ${escHtml(e.position)}</div>
             </div>
-            <div style="font-size:18px; font-weight:800; color:var(--success); font-family:monospace;">${UnitSchool.escapeHtml(e.score)}</div>
+            <div style="font-size:18px; font-weight:800; color:var(--success); font-family:monospace;">${e.score}</div>
           </div>
         `;
       });
     }
-    document.getElementById('lb-loading').style.display = 'none';
-    list.style.display = 'block';
-  } catch(e) {
-    document.getElementById('lb-loading').textContent = '❌ โหลดข้อมูลล้มเหลว';
-  }
+    document.getElementById('lb-loading').style.display = 'none'; list.style.display = 'block';
+  } catch(e) { document.getElementById('lb-loading').textContent = '❌ โหลดข้อมูลล้มเหลว'; }
 }
 
-// === API Helper ===
-async function callAPI(method,params,timeoutMs=30000) {
- const r=await window.UnitSchool.request(GAS_URL,method,params,timeoutMs);
- if(r.status==='error') throw new Error(r.message);return r;
+async function callAPI(method, params, timeoutMs=20000) {
+  const ctrl = new AbortController(); const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
+    // [FIX BUG]: แก้ไขเป็น new URLSearchParams ให้ถูกต้อง
+    if (method === 'GET') { url += '?' + new URLSearchParams(params).toString(); opts.method = 'GET'; } 
+    else { opts.method  = 'POST'; opts.headers = { 'Content-Type':'text/plain' }; opts.body = JSON.stringify(params); }
+    const resp = await fetch(url, opts); clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status); return await resp.json();
+  } catch(e) { clearTimeout(tid); throw e; }
 }
 
 init();
