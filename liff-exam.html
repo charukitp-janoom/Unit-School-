@@ -191,6 +191,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
     <div class="rank-val" id="r-rank">#1</div>
     <div class="rank-lbl" id="r-rank-total">อันดับปัจจุบัน จากผู้เข้าสอบทั้งหมด 1 นาย</div>
   </div>
+  <button type="button" class="btn btn-primary" onclick="startExam(true)">สอบวิชานี้อีกครั้ง</button>
   <div style="display:flex; align-items:center; gap:8px; margin:10px 5px 15px; font-weight:700; font-size:15px; color:var(--text);">📝 เฉลยข้อสอบ</div>
   <div id="r-list"></div>
   <button class="btn btn-primary" style="margin-top:20px; font-size:18px;" onclick="liff.closeWindow()">กลับสู่หน้าแชท</button>
@@ -213,6 +214,8 @@ let answers         = {};
 let currentQ        = 0;
 let timeLeft        = 0;
 let timerInt        = null;
+let timeoutSubmit   = null;
+let startingExam    = false;
 let submitted       = false;
 let selectedSubject = '';
 let alerted5Min     = false;
@@ -350,44 +353,48 @@ async function init() {
 /* ════════════════════════════════════════════════════════
    START EXAM
    ════════════════════════════════════════════════════════ */
-async function startExam() {
-  selectedSubject = document.getElementById('inp-subject').value;
-  if (!selectedSubject) return customAlert('กรุณาเลือกวิชาที่จะสอบก่อนครับ', 'แจ้งเตือน', '⚠️');
+async function startExam(retry = false) {
+  if (startingExam) return;
+  const subject = retry ? selectedSubject : document.getElementById('inp-subject').value;
+  if (!subject) return customAlert('กรุณาเลือกวิชาที่จะสอบก่อนครับ', 'แจ้งเตือน', '⚠️');
 
+  startingExam = true;
   document.getElementById('ov-load').classList.remove('hidden');
   try {
-    const res = await callAPI('GET', { action: 'get_questions', userId, subject: selectedSubject });
+    const res = await callAPI('GET', { action: 'get_questions', userId, subject });
     if (res.status !== 'ok') throw new Error(res.message);
 
-    questions = res.questions || [];
-    if (!questions.length) throw new Error('ไม่พบข้อสอบในวิชานี้');
-
-    // [FIX] โหลด saved state พร้อมตรวจสอบ TTL
-    const saved = loadExamState(userId, selectedSubject);
-    if (saved) {
-      answers  = saved.ans  || {};
-      timeLeft = saved.time || timeLeft;
-      // ถ้า timeLeft <= 0 อาจหมดเวลาแล้ว ให้ reset
-      if (timeLeft <= 0) { answers = {}; timeLeft = (res.examTimeMinutes || 20) * 60; }
-    }
-
-    if (timeLeft <= 300) alerted5Min = true;
+    if (!res.questions?.length) throw new Error('ไม่พบข้อสอบในวิชานี้');
+    const saved = retry ? null : loadExamState(userId, subject);
+    const resume = saved && saved.time > 0;
+    selectedSubject = subject;
+    questions = res.questions;
+    answers = resume ? saved.ans || {} : {};
+    timeLeft = resume ? saved.time : (res.examTimeMinutes || 20) * 60;
+    submitted = false;
+    alerted5Min = timeLeft <= 300;
 
     document.getElementById('t-subj-name').textContent = `วิชา: ${selectedSubject}`;
-    document.getElementById('ov-load').classList.add('hidden');
+    document.getElementById('timer').classList.toggle('danger', timeLeft <= 60);
     document.getElementById('ui-setup').classList.add('hidden');
+    document.getElementById('ui-result').classList.add('hidden');
     document.getElementById('ui-exam').classList.remove('hidden');
 
+    window.scrollTo(0, 0);
     renderDots();
     renderQuestion(0);
+    updateTimerDisplay();
+    saveExamState();
     startTimer();
 
     // [FIX] หยุด/ต่อ timer เมื่อ tab ซ่อน/แสดง
     document.addEventListener('visibilitychange', onVisibilityChange);
 
   } catch (e) {
-    document.getElementById('ov-load').classList.add('hidden');
     customAlert(e.message, 'ผิดพลาด', '❌');
+  } finally {
+    startingExam = false;
+    document.getElementById('ov-load').classList.add('hidden');
   }
 }
 
@@ -417,7 +424,7 @@ function startTimer() {
       playNotificationSound();
       customAlert('หมดเวลาทำข้อสอบ ระบบกำลังส่งคำตอบอัตโนมัติ', 'หมดเวลา!', '⏰');
       // [FIX] ใช้ setTimeout แทน การรอ modal ปิด เพื่อให้ผู้ใช้เห็น alert ก่อน
-      setTimeout(() => submitExam(true), 2500);
+      timeoutSubmit = setTimeout(() => submitExam(true), 2500);
     }
   }, 1000);
 }
@@ -431,7 +438,7 @@ function updateTimerDisplay() {
 
 /* ─── Page Visibility ─── */
 function onVisibilityChange() {
-  if (!timerInt && !submitted) return;
+  if (submitted || timeLeft <= 0 || document.getElementById('ui-exam').classList.contains('hidden')) return;
   if (document.hidden) {
     // [FIX] หยุด timer และ save state เมื่อ tab ซ่อน
     clearInterval(timerInt);
@@ -561,6 +568,8 @@ async function submitExam(isTimeout) {
   // หยุด timer และ visibility listener
   clearInterval(timerInt);
   timerInt = null;
+  clearTimeout(timeoutSubmit);
+  timeoutSubmit = null;
   document.removeEventListener('visibilitychange', onVisibilityChange);
 
   document.getElementById('ov-load').classList.remove('hidden');
@@ -659,8 +668,9 @@ async function submitExam(isTimeout) {
     });
 
     document.getElementById('ov-load').classList.add('hidden');
-    document.getElementById('ui-exam').style.display = 'none';
+    document.getElementById('ui-exam').classList.add('hidden');
     document.getElementById('ui-result').classList.remove('hidden');
+    window.scrollTo(0, 0);
 
   } catch (e) {
     // [FIX] ถ้าเป็น timeout ไม่ให้ reset submitted (ป้องกันส่งซ้ำ)
