@@ -182,11 +182,23 @@ function showNoQError() {
   ov.classList.remove('hidden');
 }
 
+function wantsBenchmark() {
+  const query = new URLSearchParams(location.search);
+  const state = new URL(query.get('liff.state') || '/', location.origin);
+  return query.get('speedtest') === '1' || state.searchParams.get('speedtest') === '1';
+}
+let benchmark = null;
+const benchmarkAtEntry = wantsBenchmark();
+
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
+    if (benchmarkAtEntry || wantsBenchmark()) {
+      const { createBenchmark } = await import('./game-benchmark.mjs');
+      benchmark = createBenchmark('codebreaker');
+    }
     const [configRes, data] = await Promise.all([
       callAPI('GET', { action: 'get_config' }),
       liff.getProfile().then(profile => {
@@ -205,6 +217,7 @@ async function init() {
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
+    benchmark?.ready();
   } catch(e) {
     document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--red);">ผิดพลาด</h2><p style="color:#aaa; max-width:80%;">${escHtml(e.message)}</p>`;
   }
@@ -324,6 +337,7 @@ async function cutWire(index) {
   const btn = document.getElementById(`btn-${index}`);
   const realKey = btn.getAttribute('data-real-key');
   isLocked = true;
+  benchmark?.answerStarted();
   clearInterval(timerInterval);
   const remaining = timeLeft;
   let result;
@@ -380,7 +394,7 @@ function explodeBomb(reason) {
     document.getElementById('end-ui').classList.remove('hidden');
     document.getElementById('end-score').textContent = score;
     
-    if (score > 0) {
+    if (!benchmark && score > 0) {
       callAPI('POST', { action: 'submit_codebreaker_score', userId: userId, defusedCount: score })
         .catch(e => console.error(e));
     }
@@ -444,6 +458,11 @@ async function loadLeaderboardData() {
 }
 
 async function callAPI(method, params, timeoutMs=20000) {
+  const send = () => sendGameRequest(method, params, timeoutMs);
+  return benchmark ? benchmark.request(method, params, send) : send();
+}
+
+async function sendGameRequest(method, params, timeoutMs) {
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

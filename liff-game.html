@@ -190,11 +190,23 @@ function showNoQError(msg) {
   setTimeout(() => err.remove(), 4000);
 }
 
+function wantsBenchmark() {
+  const query = new URLSearchParams(location.search);
+  const state = new URL(query.get('liff.state') || '/', location.origin);
+  return query.get('speedtest') === '1' || state.searchParams.get('speedtest') === '1';
+}
+let benchmark = null;
+const benchmarkAtEntry = wantsBenchmark();
+
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
+    if (benchmarkAtEntry || wantsBenchmark()) {
+      const { createBenchmark } = await import('./game-benchmark.mjs');
+      benchmark = createBenchmark('game');
+    }
     const [configRes, data] = await Promise.all([
       callAPI('GET', { action: 'get_config' }),
       liff.getProfile().then(profile => {
@@ -213,6 +225,7 @@ async function init() {
 
     document.getElementById('ov-load').classList.add('hidden');
     document.getElementById('start-ui').classList.remove('hidden');
+    benchmark?.ready();
 
   } catch(e) {
     document.getElementById('ov-load').innerHTML = `<h2 style="color:var(--gold);font-size:24px;margin-bottom:10px">พบข้อผิดพลาด</h2><p style="color:#ff5252;padding:0 20px;line-height:1.6">${escHtml(e.message)}</p><button class="action-btn" style="margin-top:30px; font-size: 16px" onclick="liff.closeWindow()">ปิดหน้าต่าง</button>`;
@@ -350,6 +363,7 @@ function loadQuestion(level) {
 async function selectAnswer(displayLetter) {
   if (isAnswerLocked) return;
   isAnswerLocked = true;
+  benchmark?.answerStarted();
   stopQTimer(); 
 
   const btn = document.getElementById(`btn-${displayLetter}`);
@@ -434,7 +448,7 @@ function endGame(isWin, isQuit = false, isTimeout = false) {
   document.getElementById('end-icon').textContent = icon;
   document.getElementById('end-prize').textContent = `฿${finalPrizeText}`;
 
-  if (finalPrizeIndex >= 0) {
+  if (!benchmark && finalPrizeIndex >= 0) {
     callAPI('POST', { action: 'submit_game_score', userId: userId, prizeIndex: finalPrizeIndex, prizeText: finalPrizeText }).catch(e => console.error(e));
   }
 }
@@ -481,6 +495,11 @@ async function showLeaderboard() {
 function closeLeaderboard() { document.getElementById('lb-ui').classList.add('hidden'); document.getElementById('start-ui').classList.remove('hidden'); }
 
 async function callAPI(method, params, timeoutMs=30000) {
+  const send = () => sendGameRequest(method, params, timeoutMs);
+  return benchmark ? benchmark.request(method, params, send) : send();
+}
+
+async function sendGameRequest(method, params, timeoutMs) {
   const ctrl = new AbortController(); const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     let url = GAS_URL, opts = { signal:ctrl.signal, redirect:'follow' };
