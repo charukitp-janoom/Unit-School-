@@ -284,14 +284,17 @@ async function selectAnswer(displayLetter) {
   clearInterval(timerTimeout);
 
   const btn = document.getElementById(`btn-${displayLetter}`);
+  btn.classList.add('selected');
   try {
     const result = await callAPI('POST', { action:'check_game_answer', game:'survival', userId, questionId:gamePool[currentQIndex].questionId, answer:btn.getAttribute('data-real-key') });
     if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
+    btn.classList.remove('selected');
     if (result.isCorrect) {
       btn.classList.add('correct'); currentStreak++; document.getElementById('streak-count').textContent = currentStreak;
-      setTimeout(() => { currentQIndex++; loadNextQuestion(); }, 600);
+      setTimeout(() => { currentQIndex++; loadNextQuestion(); }, 220);
     } else { handleWrongAnswer(btn, false); }
   } catch (e) {
+    btn.classList.remove('selected');
     isLocked = false;
     startTimerBar();
     alert('ตรวจคำตอบไม่สำเร็จ: ' + e.message);
@@ -303,7 +306,7 @@ function handleWrongAnswer(wrongBtn, isTimeout) {
   if (isTimeout) document.getElementById('q-text').innerHTML = `<span style="color:var(--fire); font-size:24px;">⏰ หมดเวลา!</span><br>` + document.getElementById('q-text').innerHTML;
   else if (wrongBtn) wrongBtn.classList.add('wrong');
 
-  setTimeout(() => { endGame(); }, 2000);
+  setTimeout(() => { endGame(); }, 650);
 }
 
 function endGame() {

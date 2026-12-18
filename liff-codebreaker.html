@@ -55,6 +55,7 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
 .wire-cut-effect { position: absolute; left: -10px; right: -10px; top: 50%; height: 4px; background: #000; transform: translateY(-50%); z-index: 3; display: none; }
 
 /* Wire States */
+.wire-row.checking .wire-btn { outline: 2px solid currentColor; opacity: .75; }
 .cut .wire-btn { opacity: 0.3; background: #111; border-color: #222; pointer-events: none; }
 .cut .wire-color { opacity: 0.3; }
 .cut .wire-cut-effect { display: block; }
@@ -341,6 +342,7 @@ async function cutWire(index) {
   clearInterval(timerInterval);
   const remaining = timeLeft;
   let result;
+  row.classList.add('checking');
   try {
     result = await callAPI('POST', { action:'check_game_answer', game:'codebreaker', userId, questionId:gamePool[currentQIndex].questionId, answer:realKey });
     if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
@@ -349,6 +351,8 @@ async function cutWire(index) {
     startTimer(remaining);
     alert('ตรวจคำตอบไม่สำเร็จ: ' + e.message);
     return;
+  } finally {
+    row.classList.remove('checking');
   }
 
   if (result.isCorrect) {
@@ -373,7 +377,7 @@ async function cutWire(index) {
       setTimeout(() => {
         currentQIndex++;
         loadNextBomb();
-      }, 600);
+      }, 220);
     } else { isLocked = false; startTimer(remaining); }
   }
 }
@@ -385,7 +389,7 @@ function explodeBomb(reason) {
   const flash = document.createElement('div');
   flash.className = 'flash';
   document.body.appendChild(flash);
-  setTimeout(() => flash.remove(), 1500);
+  setTimeout(() => flash.remove(), 650);
 
   document.getElementById('fail-reason').textContent = reason;
   
@@ -398,7 +402,7 @@ function explodeBomb(reason) {
       callAPI('POST', { action: 'submit_codebreaker_score', userId: userId, defusedCount: score })
         .catch(e => console.error(e));
     }
-  }, 1500);
+  }, 650);
 }
 
 async function showLeaderboard() {

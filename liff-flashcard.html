@@ -135,10 +135,12 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <button class="btn btn-outline" style="margin-top: auto;" onclick="closeLeaderboard()">← ย้อนกลับ</button>
 </div>
 
+<script src="./game-round-checks.js"></script>
 <script>
 // ==============================================
 // CONFIG
 // ==============================================
+let roundChecks;
 const LIFF_ID = '2009717287-411iVMXe';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzR6-dmle_uWCU7gHwKcaLCg1SvXFOHv461oHSfFNUDNBL3kgKh2e5xqBjP6sZ5rozi/exec';
 
@@ -247,6 +249,7 @@ function startGame() {
   document.getElementById('end-ui').classList.add('hidden');
   document.getElementById('game-ui').classList.remove('hidden');
   
+  roundChecks = new RoundAnswerChecks();
   score = 0; currentIndex = 0;
   document.getElementById('score-count').textContent = '0';
   document.getElementById('timer-box').classList.remove('warning');
@@ -365,44 +368,43 @@ function handleButtonClick(isRight) {
 async function swipeAction(swipedTrue) {
   isSwiping = true;
   benchmark?.answerStarted();
-  clearInterval(timerInterval);
-  const animationStarted = performance.now();
-  const remaining = timeLeft;
+  const checks = roundChecks;
   const cardData = flashcards[currentIndex];
-  // Animate immediately; keep the next card locked until the server checks it.
   currentCardEl.style.transform = `translateX(${swipedTrue ? 500 : -500}px) rotate(${swipedTrue ? 30 : -30}deg)`;
-  let result;
-  try {
-    result = await callAPI('POST', { action:'check_game_answer', game:'flashcard', userId, questionId:cardData.questionId, answer:cardData.choiceKey });
-    if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
-  } catch (e) {
-    isSwiping = false;
-    currentCardEl.style.transform = 'translateX(0px) rotate(0deg)';
-    startTimer(remaining);
-    alert('ตรวจคำตอบไม่สำเร็จ: ' + e.message);
-    return;
+  currentCardEl = null;
+  checks.add(async () => {
+    const result = await callAPI('POST', { action:'check_game_answer', game:'flashcard', userId, questionId:cardData.questionId, answer:cardData.choiceKey });
+    if (result.status !== 'ok') throw new Error(result.message);
+    if (swipedTrue === result.isCorrect) {
+      score++;
+      document.getElementById('score-count').textContent = score;
+    }
+  });
+  await new Promise(resolve => setTimeout(resolve, 180));
+  if (checks.pending.size >= 2 && timeLeft > 0) {
+    clearInterval(timerInterval);
+    const paused = Date.now();
+    await checks.waitForSlot();
+    // Preserve the fraction of the current second while the network queue is full.
+    const elapsed = paused - startTimestamp;
+    startTimer(Math.max(0, timeLeft));
+    startTimestamp -= elapsed % 1000;
   }
-  if (swipedTrue === result.isCorrect) {
-    score++;
-    document.getElementById('score-count').textContent = score;
-  }
-  
-  currentCardEl = null; 
-  
-  setTimeout(() => {
-    currentIndex++;
-    if(timeLeft > 0) { renderCard(); startTimer(remaining); }
-  }, Math.max(0, 200 - (performance.now() - animationStarted))); // เร่งความเร็วการโชว์การ์ดใบถัดไปให้ลื่นขึ้น
+  if (checks !== roundChecks || timeLeft <= 0) return;
+  currentIndex++;
+  renderCard();
 }
 
-function endGame() {
+async function endGame() {
   clearInterval(timerInterval);
   isSwiping = true;
+  document.getElementById('timer-count').textContent = 'กำลังตรวจ…';
+  const verified = await roundChecks.finish();
   document.getElementById('game-ui').classList.add('hidden');
   document.getElementById('end-ui').classList.remove('hidden');
-  document.getElementById('end-score').textContent = score;
+  document.getElementById('end-score').textContent = verified ? score : 'ยกเลิกรอบ';
   
-  if (!benchmark && score > 0) {
+  if (verified && !benchmark && score > 0) {
     callAPI('POST', { action: 'submit_flashcard_score', userId: userId, score: score }).catch(e => console.error(e));
   }
 }

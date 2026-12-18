@@ -139,7 +139,9 @@ body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--t
   <button class="btn" onclick="backToLobby()">กลับสู่ลานประลอง</button>
 </div>
 
+<script src="./game-round-checks.js"></script>
 <script>
+let roundChecks;
 const LIFF_ID = '2009717287-UJ4Y1wtX';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzR6-dmle_uWCU7gHwKcaLCg1SvXFOHv461oHSfFNUDNBL3kgKh2e5xqBjP6sZ5rozi/exec';
 
@@ -335,7 +337,7 @@ async function initChallenge(tId, tName) {
   });
 }
 
-function startQuizFlow() { hideLoading(); showScreen('game-ui'); qIndex = 0; myScore = 0; totalTimeMs = 0; renderQuestion(); }
+function startQuizFlow() { roundChecks = new RoundAnswerChecks(); hideLoading(); showScreen('game-ui'); qIndex = 0; myScore = 0; totalTimeMs = 0; renderQuestion(); }
 
 function renderQuestion() {
   if (qIndex >= 5) { submitDuelResult(); return; }
@@ -379,22 +381,21 @@ async function selectAnswer(displayLetter) {
   const realKey = btn.getAttribute('data-real-key');
   
   btn.classList.add('selected');
-  try {
-    const result = await callAPI('POST', { action:'check_game_answer', game:'duel', userId, questionId:questions[qIndex].questionId, answer:realKey });
-    if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
-    totalTimeMs += answerTimeMs;
+  const questionId = questions[qIndex].questionId;
+  totalTimeMs += answerTimeMs;
+  roundChecks.add(async () => {
+    const result = await callAPI('POST', { action:'check_game_answer', game:'duel', userId, questionId, answer:realKey });
+    if (result.status !== 'ok') throw new Error(result.message);
     if (result.isCorrect) myScore++;
-    qIndex++;
-    renderQuestion();
-  } catch (e) {
-    btn.classList.remove('selected');
-    isAnswerLocked = false;
-    startTimerUI();
-    showModal('⚠️', 'ตรวจคำตอบไม่สำเร็จ', escHtml(e.message));
-  }
+  });
+  await Promise.all([roundChecks.waitForSlot(), new Promise(resolve => setTimeout(resolve, 160))]);
+  qIndex++;
+  renderQuestion();
 }
 
 async function submitDuelResult() {
+  showLoading('กำลังตรวจคำตอบที่เหลือ…');
+  if (!await roundChecks.finish()) { hideLoading(); backToLobby(); return; }
   if (benchmark) {
     hideLoading();
     showScreen('result-ui');

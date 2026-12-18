@@ -381,10 +381,10 @@ async function selectAnswer(displayLetter) {
       setTimeout(() => {
         if (currentLevel === PRIZES.length - 1) endGame(true);
         else loadQuestion(currentLevel + 1);
-      }, 700);
+      }, 220);
     } else {
       btn.classList.add('wrong');
-      setTimeout(() => { endGame(false); }, 900);
+      setTimeout(() => { endGame(false); }, 450);
     }
   } catch (e) {
     btn.classList.remove('selected');
