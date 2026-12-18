@@ -383,11 +383,12 @@ let _isFetchingState = false; // [FIX] กัน request pile-up ใน polling
 function startPolling() {
   if(pollInterval) clearInterval(pollInterval);
   pollInterval = setInterval(async () => {
-    if (_isFetchingState) return; // [FIX] skip ถ้ายังรอ response อยู่
+    if (_isFetchingState || changingState) return;
+    const version = stateVersion; // [FIX] skip ถ้ายังรอ response อยู่
     _isFetchingState = true;
     try {
       const res = await callAPI('GET', { action:'live_get_state', isHost:'true' }, 8000);
-      if(res.status === 'ok') {
+      if(version === stateVersion && res.status === 'ok') {
         currentState    = res.state;
         currentAnswers  = res.answers  || [];
         currentPlayers  = res.players  || res.participants || [];
@@ -415,7 +416,10 @@ function updateHostUI() {
   }
 }
 
+let changingState = false;
+let stateVersion = 0;
 async function nextState(newStatus) {
+  if (changingState) return;
   let nextQIdx = currentState.currentQIndex;
   if(newStatus === 'QUESTION' && currentState.status === 'SCOREBOARD') {
     nextQIdx++; 
@@ -425,10 +429,17 @@ async function nextState(newStatus) {
     }
   }
   
-  await callAPI('POST', { action:'live_host_action', secret:adminSecret, command:'UPDATE', status:newStatus, qIndex:nextQIdx });
-  currentState.status = newStatus;
-  currentState.currentQIndex = nextQIdx;
-  renderState();
+  changingState = true;
+  stateVersion++;
+  try {
+    const res = await callAPI('POST', { action:'live_host_action', secret:adminSecret, command:'UPDATE', status:newStatus, qIndex:nextQIdx });
+    if (res.status !== 'ok') throw new Error(res.message);
+    currentState.status = newStatus;
+    currentState.currentQIndex = nextQIdx;
+    renderState();
+  } catch (error) {
+    showModal('⚠️', 'เปลี่ยนสถานะข้อสอบไม่สำเร็จ', escHtml(error.message));
+  } finally { changingState = false; }
 }
 
 function renderState() {

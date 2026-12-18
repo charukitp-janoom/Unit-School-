@@ -169,6 +169,8 @@ let pollAbortCtrl  = null;    // [FIX] AbortController สำหรับ cancel
 
 // State hash เพื่อลด re-render เมื่อ state ไม่เปลี่ยน
 let lastStateHash = '';
+let liveState = null;
+let questionVersion = 0;
 
 /* ════════════════════════════════════════════════════════
    INIT
@@ -250,10 +252,12 @@ function stopPolling() {
 async function doPoll() {
   if (isFetching) return;
   isFetching    = true;
-  pollAbortCtrl = new AbortController();
+  const controller = new AbortController();
+  pollAbortCtrl = controller;
 
   try {
-    const res = await callAPI('GET', { action: 'live_get_state', isHost: 'false' }, 8000, pollAbortCtrl.signal);
+    const res = await callAPI('GET', { action: 'live_get_state', isHost: 'false' }, 8000, controller.signal);
+    if (controller !== pollAbortCtrl) return;
 
     if (res.status === 'ok' && res.state) {
       // [FIX] เปรียบเทียบ hash ก่อน render เพื่อลด DOM update ที่ไม่จำเป็น
@@ -264,7 +268,10 @@ async function doPoll() {
       }
     } else {
       // Host ยังไม่เปิดห้อง หรือ session หมด
-      showNoRoom();
+      if (liveState || !lastStateHash) {
+        questionVersion++; currentQIndex = -1; liveState = null; lastJoinedStatus = '';
+        lastStateHash = 'closed'; showNoRoom();
+      }
     }
   } catch (e) {
     // AbortError คือเราสั่ง cancel เอง → ไม่ต้องแสดง error
@@ -273,8 +280,7 @@ async function doPoll() {
       // ไม่หยุด polling — ให้ retry รอบถัดไปเอง
     }
   } finally {
-    isFetching    = false;
-    pollAbortCtrl = null;
+    if (pollAbortCtrl === controller) { isFetching = false; pollAbortCtrl = null; }
   }
 }
 
@@ -283,7 +289,7 @@ async function doPoll() {
  * ใช้ JSON.stringify แบบ selective field แทน full stringify เพื่อความเร็ว
  */
 function buildStateHash(state) {
-  return `${state.status}|${state.currentQIndex ?? -1}|${state.answerCount ?? 0}`;
+  return `${state.status}|${state.currentQIndex ?? -1}|${state.subject ?? ''}`;
 }
 
 /* ════════════════════════════════════════════════════════
@@ -304,9 +310,11 @@ function onVisibilityChange() {
    STATE HANDLER
    ════════════════════════════════════════════════════════ */
 function handleStateUpdate(state) {
+  liveState = state;
   switch (state.status) {
 
     case 'LOBBY':
+      questionVersion++; currentQIndex = -1;
       isAnswered   = false;
       isSubmitting = false;
       showScreen('screen-lobby');
@@ -332,7 +340,8 @@ function handleStateUpdate(state) {
         currentQIndex     = state.currentQIndex;
         isAnswered        = false;
         isSubmitting      = false;
-        questionStartTime = Date.now();
+        questionVersion++; lastCorrect = null; lastScore = 0;
+        questionStartTime = performance.now();
         enableButtons(); // [FIX] เปิดปุ่มสำหรับข้อใหม่
       }
 
@@ -366,78 +375,37 @@ async function joinRoom() {
    SUBMIT ANSWER
    ════════════════════════════════════════════════════════ */
 async function submitAnswer(colorIndex) {
-  // [FIX] Double-guard: isAnswered กัน re-submit, isSubmitting กัน double-tap
-  if (isAnswered || isSubmitting) return;
-
-  isSubmitting = true;
-  isAnswered   = true;
-
-  // [FIX] Disable ปุ่มทั้งหมดทันที ก่อน await ใดๆ
-  disableButtons();
-
-  // แสดง wait screen ทันที (optimistic UI)
-  showScreen('screen-wait');
-
-  const timeTaken = Date.now() - questionStartTime;
-
-  // คำนวณ selectedKey จาก shuffledKeys หรือ fallback
-  const state = await getCurrentState();
-  if (!state) {
-    // ดึง state ไม่ได้ → ยกเลิกการส่ง
-    isAnswered   = false;
-    isSubmitting = false;
-    enableButtons();
-    showScreen('screen-game');
-    return;
-  }
-
+  const state = liveState;
+  if (state?.status !== 'QUESTION' || isAnswered || isSubmitting) return;
   const q = state.question;
-  let selectedKey = '';
-
-  if (q.shuffledKeys && q.shuffledKeys.length > colorIndex) {
-    selectedKey = q.shuffledKeys[colorIndex];
-  } else {
-    const choiceKeys = Object.keys(q.choices || {});
-    selectedKey = choiceKeys[colorIndex] || '';
-  }
-
-  if (!selectedKey) {
-    console.warn('[Submit] ไม่พบ selectedKey สำหรับ colorIndex:', colorIndex);
-    isAnswered   = false;
-    isSubmitting = false;
-    enableButtons();
-    showScreen('screen-game');
-    return;
-  }
-
+  const selectedKey = (q?.shuffledKeys || Object.keys(q?.choices || {}))[colorIndex];
+  if (!selectedKey) return;
+  const version = questionVersion;
+  const timeTaken = Math.round(performance.now() - questionStartTime);
+  isSubmitting = true;
+  isAnswered = true;
+  disableButtons();
+  showScreen('screen-wait');
   try {
     const res = await callAPI('POST', {
-      action:    'live_submit_answer',
-      userId,
-      qIndex:    state.currentQIndex,
-      answer:    selectedKey,
-      timeTaken,
+      action:'live_submit_answer', userId, qIndex:state.currentQIndex, answer:selectedKey, timeTaken
     });
-
-    if (res.status === 'ok') {
-      lastCorrect = res.isCorrect;
-      lastScore   = res.score ?? 0;
-    } else {
-      // Server reject (เช่น ตอบซ้ำ, ข้อเปลี่ยนแล้ว)
-      console.warn('[Submit] Rejected:', res.message);
-      isAnswered   = false;
-      isSubmitting = false;
+    if (version !== questionVersion) return;
+    if (res.status !== 'ok' && res.message !== 'ตอบไปแล้ว') throw new Error(res.message);
+    if (res.status === 'ok') { lastCorrect = res.isCorrect; lastScore = res.score ?? 0; }
+  } catch (error) {
+    if (version !== questionVersion) return;
+    if (liveState?.status === 'QUESTION') {
+      isAnswered = false;
       enableButtons();
       showScreen('screen-game');
     }
-  } catch (e) {
-    console.error('[Submit] Error:', e.message);
-    isAnswered   = false;
-    isSubmitting = false;
-    enableButtons();
-    showScreen('screen-game');
+    console.warn('[Submit]', error.message);
   } finally {
-    isSubmitting = false;
+    if (version === questionVersion) {
+      isSubmitting = false;
+      if (liveState?.status === 'REVEAL') renderReveal();
+    }
   }
 }
 
@@ -455,6 +423,11 @@ function renderReveal() {
     scr.className = 'screen reveal-wrong';
     icon.textContent  = '⏰';
     title.textContent = 'หมดเวลา!';
+    points.classList.add('hidden');
+  } else if (lastCorrect === null) {
+    scr.className = 'screen';
+    icon.textContent = '⏳';
+    title.textContent = isSubmitting ? 'กำลังตรวจคำตอบ' : 'ยังยืนยันผลไม่ได้';
     points.classList.add('hidden');
   } else if (lastCorrect) {
     scr.className = 'screen reveal-correct';
@@ -517,19 +490,6 @@ function showError(title, msg) {
 /* ════════════════════════════════════════════════════════
    API HELPER
    ════════════════════════════════════════════════════════ */
-/**
- * ดึง current state ล่าสุด (ใช้ใน submitAnswer เพื่อให้ได้ข้อมูลใหม่สุด)
- * @returns {Object|null}
- */
-async function getCurrentState() {
-  try {
-    const res = await callAPI('GET', { action: 'live_get_state', isHost: 'false' }, 8000);
-    return res.status === 'ok' ? res.state : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Generic API caller พร้อม timeout + optional AbortSignal
  * @param {'GET'|'POST'} method
