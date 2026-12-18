@@ -152,13 +152,14 @@ async function init() {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
-    const [configRes, profile] = await Promise.all([
-      callAPI('GET', { action: 'get_config' }), liff.getProfile(),
+    const [configRes, data] = await Promise.all([
+      callAPI('GET', { action: 'get_config' }),
+      liff.getProfile().then(profile => {
+        userId = profile.userId;
+        return callAPI('GET', { action:'get_game_questions', game:'survival', userId: userId });
+      }),
     ]);
     if(configRes.status === 'ok') { appConfig = configRes.config; applyTemplate(appConfig); }
-
-    userId = profile.userId;
-    const data = await callAPI('GET', { action:'get_game_questions', game:'survival', userId: userId });
     if (data.status === 'error') throw new Error(data.message);
 
     allQs = data.questions || [];

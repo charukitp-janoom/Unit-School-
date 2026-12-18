@@ -193,14 +193,14 @@ async function init() {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
-    const [configRes, profile] = await Promise.all([
-      callAPI('GET', { action: 'get_config' }), liff.getProfile(),
+    const [configRes, qData] = await Promise.all([
+      callAPI('GET', { action: 'get_config' }),
+      liff.getProfile().then(profile => {
+        userId = profile.userId;
+        return callAPI('GET', { action:'get_game_questions', game:'duel', userId: userId });
+      }),
     ]);
     if(configRes.status === 'ok') { appConfig = configRes.config; applyTemplate(appConfig); }
-
-    userId = profile.userId;
-    
-    const qData = await callAPI('GET', { action:'get_game_questions', game:'duel', userId: userId });
     if (qData.status !== 'ok') throw new Error(qData.message || 'โหลดคำถามไม่สำเร็จ');
     allQs = qData.questions || [];
     populateSubjectSelect(allQs, 'sel-subject');
@@ -353,11 +353,9 @@ async function selectAnswer(displayLetter) {
     const result = await callAPI('POST', { action:'check_game_answer', game:'duel', userId, questionId:questions[qIndex].questionId, answer:realKey });
     if (result.status !== 'ok') throw new Error(result.message || 'ตรวจคำตอบไม่สำเร็จ');
     totalTimeMs += answerTimeMs;
-    setTimeout(() => {
-      if (result.isCorrect) myScore++;
-      qIndex++;
-      renderQuestion();
-    }, 300);
+    if (result.isCorrect) myScore++;
+    qIndex++;
+    renderQuestion();
   } catch (e) {
     btn.classList.remove('selected');
     isAnswerLocked = false;

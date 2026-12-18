@@ -171,13 +171,14 @@ async function init() {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
     
-    const [configRes, profile] = await Promise.all([
-      callAPI('GET', { action: 'get_config' }), liff.getProfile(),
+    const [configRes, data] = await Promise.all([
+      callAPI('GET', { action: 'get_config' }),
+      liff.getProfile().then(profile => {
+        userId = profile.userId;
+        return callAPI('GET', { action:'get_game_questions', game:'flashcard', userId: userId });
+      }),
     ]);
     if(configRes.status === 'ok') { appConfig = configRes.config; applyTemplate(appConfig); }
-
-    userId = profile.userId;
-    const data = await callAPI('GET', { action:'get_game_questions', game:'flashcard', userId: userId });
     if (data.status === 'error') throw new Error(data.message);
 
     allQs = data.questions || [];
@@ -351,6 +352,7 @@ function handleButtonClick(isRight) {
 async function swipeAction(swipedTrue) {
   isSwiping = true; 
   clearInterval(timerInterval);
+  const animationStarted = performance.now();
   const remaining = timeLeft;
   const cardData = flashcards[currentIndex];
   // Animate immediately; keep the next card locked until the server checks it.
@@ -376,7 +378,7 @@ async function swipeAction(swipedTrue) {
   setTimeout(() => {
     currentIndex++;
     if(timeLeft > 0) { renderCard(); startTimer(remaining); }
-  }, 200); // เร่งความเร็วการโชว์การ์ดใบถัดไปให้ลื่นขึ้น
+  }, Math.max(0, 200 - (performance.now() - animationStarted))); // เร่งความเร็วการโชว์การ์ดใบถัดไปให้ลื่นขึ้น
 }
 
 function endGame() {
